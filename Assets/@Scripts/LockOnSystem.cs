@@ -37,6 +37,18 @@ public class LockOnSystem : MonoBehaviour
     [Tooltip("캐릭터 회전의 부드러움. 작을수록 빠르게 꺾인다. (SmoothDamp)")]
     [SerializeField] private float softTurnSmoothTime = 0.06f;
 
+    // SmoothDamp는 회전량과 무관하게 같은 시간이 걸린다.
+    // 그래서 45도는 285도/초인데 180도는 1140도/초가 나와 '휙' 순간이동처럼 보였다.
+    // 각속도에 상한을 걸어 큰 회전만 선택적으로 느리게 만든다.
+    // (일반적인 액션게임 캐릭터 회전 속도는 400~720도/초)
+    [Tooltip("캐릭터 회전 최대 각속도(도/초). 큰 각도를 돌 때 '휙' 하는 걸 막는다.")]
+    [SerializeField] private float maxTurnSpeed = 540f;
+
+    // 소프트 락온은 조준을 '거드는' 기능이지 시점을 뒤집는 기능이 아니다.
+    // 뒤에 있는 적까지 잡아주면 등 뒤로 순간이동하듯 돌아가 조작감이 망가진다.
+    [Tooltip("이 각도 밖의 적은 유도하지 않는다. 전방 기준 좌우 각도.")]
+    [SerializeField] private float maxAssistAngle = 100f;
+
     [Tooltip("명조의 '전투 카메라 수정'. 공격 시 카메라도 타겟을 향해 돌려준다.")]
     [SerializeField] private bool rotateCameraOnAttack = true;
 
@@ -301,9 +313,26 @@ public class LockOnSystem : MonoBehaviour
         reference.y = 0f;
         reference.Normalize();
 
+        // 전방 콘 판정에 쓸 기준 방향.
+        // 거리 우선 모드에서도 "등 뒤 적으로 순간이동"은 막아야 하므로 항상 계산한다.
+        Vector3 facing = mainCam != null ? mainCam.transform.forward : selfTransform.forward;
+        facing.y = 0f;
+        facing.Normalize();
+        float minDot = Mathf.Cos(maxAssistAngle * Mathf.Deg2Rad);
+
         for (int i = 0; i < candidates.Count; i++)
         {
             Vector3 toTarget = candidates[i].position - origin;
+
+            // 전방 콘 밖이면 유도하지 않는다.
+            // 이게 없으면 등 뒤 적에게 180도 홱 돌아가 '휙' 하는 느낌이 난다.
+            Vector3 flatDir = new Vector3(toTarget.x, 0f, toTarget.z);
+            if (flatDir.sqrMagnitude > 0.0001f &&
+                Vector3.Dot(facing, flatDir.normalized) < minDot)
+            {
+                continue;
+            }
+
             float score;
 
             if (targetPriority == TargetPriority.Distance)
@@ -363,8 +392,12 @@ public class LockOnSystem : MonoBehaviour
             if (direction.sqrMagnitude > 0.0001f)
             {
                 float desiredYaw = Quaternion.LookRotation(direction).eulerAngles.y;
+
+                // maxTurnSpeed로 각속도에 상한을 건다.
+                // 작은 회전은 그대로 빠르고, 큰 회전만 선택적으로 느려진다.
                 float newYaw = Mathf.SmoothDampAngle(
-                    selfTransform.eulerAngles.y, desiredYaw, ref yawVelocity, softTurnSmoothTime);
+                    selfTransform.eulerAngles.y, desiredYaw, ref yawVelocity,
+                    softTurnSmoothTime, maxTurnSpeed, Time.deltaTime);
 
                 selfTransform.rotation = Quaternion.Euler(0f, newYaw, 0f);
             }

@@ -50,9 +50,13 @@ namespace ProjectJ
         // LockOnSystem 하나로 넘긴다.
         private LockOnSystem lockOnSystem = null;
 
+        // [추가] 공격 경직 판단용.
+        private PlayerAnimation playerAnimation = null;
+
         void Awake()
         {
             lockOnSystem = GetComponent<LockOnSystem>();
+            playerAnimation = GetComponentInChildren<PlayerAnimation>();
         }
 
         void Update()
@@ -64,6 +68,18 @@ namespace ProjectJ
         {
             float h = Input.GetAxis("Horizontal");
             float v = Input.GetAxis("Vertical");
+
+            // [추가] 공격 중에는 이동 입력을 막는다 (공격 경직).
+            // 명조를 포함한 액션게임의 기본 규칙이다. 이게 없으면
+            // 공격하면서 뒤로 걸어갈 수 있고, 그 와중에 소프트 락온이 캐릭터를
+            // 적 쪽으로 돌리기까지 해서 화면이 정신없이 흔들린다.
+            // 중력/점프 처리는 아래에서 그대로 돌아가므로 공중에서 떠 있지는 않는다.
+            if (playerAnimation != null && playerAnimation.IsAttacking)
+            {
+                h = 0f;
+                v = 0f;
+            }
+
             float inputMagnitude = Mathf.Clamp01(new Vector2(h, v).magnitude);
 
             bool sprintHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || Input.GetMouseButton(1);
