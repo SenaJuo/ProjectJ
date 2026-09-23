@@ -69,12 +69,11 @@ namespace ProjectJ
             float h = Input.GetAxis("Horizontal");
             float v = Input.GetAxis("Vertical");
 
-            // [추가] 공격 중에는 이동 입력을 막는다 (공격 경직).
-            // 명조를 포함한 액션게임의 기본 규칙이다. 이게 없으면
-            // 공격하면서 뒤로 걸어갈 수 있고, 그 와중에 소프트 락온이 캐릭터를
-            // 적 쪽으로 돌리기까지 해서 화면이 정신없이 흔들린다.
+            // [변경] 공격 '전체'가 아니라 타격 앞부분만 짧게 막는다.
+            // 콤보 전체를 묶었더니 3.93초나 못 움직여 답답했다.
+            // 소프트 락온이 캐릭터를 돌리는 동안만 막으면 화면 흔들림은 그대로 방지된다.
             // 중력/점프 처리는 아래에서 그대로 돌아가므로 공중에서 떠 있지는 않는다.
-            if (playerAnimation != null && playerAnimation.IsAttacking)
+            if (playerAnimation != null && playerAnimation.IsMovementLocked)
             {
                 h = 0f;
                 v = 0f;

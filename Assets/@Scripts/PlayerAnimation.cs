@@ -22,14 +22,27 @@ public class PlayerAnimation : MonoBehaviour
     // 이렇게 하면 콤보 1타/2타/3타마다 각각 한 번씩만 타격 판정이 들어간다.
     public System.Action OnPunchHit;
 
-    // [추가] 펀치 콤보가 진행 중인지.
-    // 명조를 비롯한 액션게임은 공격에 경직(commitment)이 있어서, 공격 중에는
-    // 이동키로 빠져나갈 수 없다(회피/스왑 같은 별도 캔슬 수단만 허용).
-    // PlayerController가 이 값을 보고 이동을 멈춘다.
+    // 펀치 콤보가 진행 중인지.
     public bool IsAttacking
     {
         get { return comboStep > 0; }
     }
+
+    // [변경] 이동 잠금은 IsAttacking과 분리했다.
+    //
+    // 처음엔 콤보가 끝날 때까지(IsAttacking) 통째로 묶었는데,
+    // 클립이 1.0~1.9초라 3타를 다 치면 3.93초나 못 움직여서 너무 답답했다.
+    // (일반적인 액션게임 약공격 경직은 0.3~0.5초)
+    //
+    // 게다가 펀치는 상체 마스크 레이어에서 재생되므로 다리는 자유롭다.
+    // 즉 이동을 풀어줘도 그림이 깨지지 않는다.
+    //
+    // 그래서 각 타격의 '앞부분'만 짧게 잠근다. 소프트 락온이 캐릭터를
+    // 타겟 쪽으로 돌리는 동안만 막으면 화면이 흔들리는 문제는 그대로 막힌다.
+    public bool IsMovementLocked { get; private set; }
+
+    [Tooltip("공격 1타당 이동이 잠기는 시간(초). 0이면 잠금 없음.")]
+    [SerializeField] private float moveLockDuration = 0.3f;
 
     // [추가] 클립 길이 대비 타격 판정 시점(0~1).
     // 예전에 Punching 클립을 프레임 단위로 샘플링했을 때 주먹이 가장 뻗은 지점이
@@ -39,6 +52,7 @@ public class PlayerAnimation : MonoBehaviour
     private int comboStep = 0;
     private bool nextQueued = false;
     private Coroutine comboRoutine = null;
+    private Coroutine moveLockRoutine = null;
     private bool isJumping = false;
 
     private void Awake()
@@ -106,6 +120,13 @@ public class PlayerAnimation : MonoBehaviour
         {
             float length = comboClipLengths[comboStep - 1];
 
+            // [추가] 타격이 시작될 때마다 짧은 이동 잠금을 건다.
+            // 콤보 타이밍과 얽지 않고 독립 타이머로 돌려야
+            // moveLockDuration 설정값이 그대로 지켜진다.
+            // (콤보 흐름에 끼워 넣었더니 타격 시점까지는 무조건 잠겨서,
+            //  클립이 긴 Hook은 0.86초나 묶였다.)
+            StartMoveLock();
+
             // [변경] 예전에는 클립 길이만큼 통째로 기다렸는데,
             // 이제 "타격 시점"에서 한 번 끊어서 OnPunchHit을 쏘고 나머지를 마저 기다린다.
             // 주먹을 내지르는 도중에 데미지가 들어가야 자연스럽기 때문.
@@ -132,9 +153,35 @@ public class PlayerAnimation : MonoBehaviour
 
         nextQueued = false;
         comboStep = 0;
+        IsMovementLocked = false;   // 콤보가 끝나면 반드시 풀어준다
         animator.CrossFade(PunchIdleState, ComboTransitionDuration, punchLayerIndex, 0f);
         animator.SetLayerWeight(punchLayerIndex, 0f);
         comboRoutine = null;
+    }
+
+    // 콤보 타이밍과 독립적으로 도는 이동 잠금 타이머.
+    // 콤보 2타/3타가 이어지면 그때마다 다시 걸린다.
+    private void StartMoveLock()
+    {
+        if (moveLockDuration <= 0f)
+        {
+            IsMovementLocked = false;
+            return;
+        }
+
+        if (moveLockRoutine != null)
+        {
+            StopCoroutine(moveLockRoutine);
+        }
+        moveLockRoutine = StartCoroutine(MoveLockRoutine());
+    }
+
+    private IEnumerator MoveLockRoutine()
+    {
+        IsMovementLocked = true;
+        yield return new WaitForSeconds(moveLockDuration);
+        IsMovementLocked = false;
+        moveLockRoutine = null;
     }
 
     public void Jump(bool isRunning)
