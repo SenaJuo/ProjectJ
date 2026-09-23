@@ -53,6 +53,16 @@ namespace ProjectJ
         // [추가] 공격 경직 판단용.
         private PlayerAnimation playerAnimation = null;
 
+        [Header("공격 중 이동")]
+        // 0으로 두면 완전 정지라 예전처럼 뚝 끊기는 느낌이 난다.
+        // 살짝 남겨두면 공격하면서 적 쪽으로 미세하게 파고들 수 있어 조작감이 좋아진다.
+        [Tooltip("공격 중 이동 속도 배율. 0이면 완전 정지, 1이면 제한 없음.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float attackMoveSpeedMultiplier = 0.25f;
+
+        [Tooltip("공격에 들어갈 때의 감속 속도. 평소 가감속(sprintAcceleration)보다 커야 질질 끌리지 않는다.")]
+        [SerializeField] private float attackDecelRate = 30f;
+
         [Header("회피 (마우스 우클릭)")]
         // 0.95초는 회피치고 길었다. 그 시간이면 그냥 걷는 게 더 멀리 가서
         // 구르기가 제자리걸음처럼 보였다. 짧고 빠른 도약으로 바꾼다.
@@ -203,16 +213,6 @@ namespace ProjectJ
             float h = Input.GetAxis("Horizontal");
             float v = Input.GetAxis("Vertical");
 
-            // [변경] 공격 '전체'가 아니라 타격 앞부분만 짧게 막는다.
-            // 콤보 전체를 묶었더니 3.93초나 못 움직여 답답했다.
-            // 소프트 락온이 캐릭터를 돌리는 동안만 막으면 화면 흔들림은 그대로 방지된다.
-            // 중력/점프 처리는 아래에서 그대로 돌아가므로 공중에서 떠 있지는 않는다.
-            if (playerAnimation != null && playerAnimation.IsMovementLocked)
-            {
-                h = 0f;
-                v = 0f;
-            }
-
             float inputMagnitude = Mathf.Clamp01(new Vector2(h, v).magnitude);
 
             // [변경] 우클릭을 달리기에서 제외했다. 회피에 할당됐기 때문.
@@ -221,7 +221,25 @@ namespace ProjectJ
             IsRunning = sprintHeld && inputMagnitude > 0.1f;
 
             float targetMoveSpeed = inputMagnitude <= 0.1f ? 0f : (IsRunning ? sprintSpeed : moveSpeed);
-            currentMoveSpeed = Mathf.MoveTowards(currentMoveSpeed, targetMoveSpeed, sprintAcceleration * Time.deltaTime);
+
+            // [변경] 공격 중 이동 제한 방식을 바꿨다.
+            //
+            // 예전에는 h, v를 0으로 만들었는데, 그러면 moveDirection이 영벡터가 되어
+            // 아래의 MoveTowards 감속이 통째로 무시된다.
+            // 결과적으로 전력질주 중에 공격하면 한 프레임 만에 딱 멈춰서 매우 어색했다.
+            //
+            // 이제는 방향은 그대로 두고 '목표 속도'만 낮춘다.
+            // 관성이 살아있어 자연스럽게 감속하고, 공격 중에도 미세한 위치 조정이 가능하다.
+            // (대부분의 액션게임이 쓰는 attack drift 방식)
+            bool attackLocked = playerAnimation != null && playerAnimation.IsMovementLocked;
+            if (attackLocked)
+            {
+                targetMoveSpeed *= attackMoveSpeedMultiplier;
+            }
+
+            // 공격에 들어갈 때는 평소보다 빠르게 감속해야 질질 끌리지 않는다.
+            float accelRate = attackLocked ? attackDecelRate : sprintAcceleration;
+            currentMoveSpeed = Mathf.MoveTowards(currentMoveSpeed, targetMoveSpeed, accelRate * Time.deltaTime);
             // 가속(걷기->달리기)뿐 아니라 감속(달리기->걷기->정지)도 같은 속도로 부드럽게 변하도록 처리
             // (Shift를 뗐을 때 애니메이션이 뚝 끊기듯 바뀌는 문제 해결)
 
