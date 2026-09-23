@@ -2104,9 +2104,17 @@ MonoBehaviour:
   softLockEnabled: 1
   softLockRadius: 6
   targetPriority: 1
-  softTurnDuration: 0.12
+  softTurnDuration: 0.25
+  softTurnSmoothTime: 0.06
   rotateCameraOnAttack: 1
-  softCameraTurnDuration: 0.3
+  softCameraTurnDuration: 0.5
+  softCameraSmoothTime: 0.15
+  manualOverrideThreshold: 0.6
+  useCombatCameraDistance: 1
+  followRig: {fileID: 2021788588}
+  combatDistanceBonus: 1.2
+  combatExitDelay: 2.5
+  distanceSmoothTime: 0.4
   lockOnRadius: 15
   enemyLayer:
     serializedVersion: 2

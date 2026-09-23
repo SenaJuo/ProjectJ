@@ -31,14 +31,39 @@ public class LockOnSystem : MonoBehaviour
     [Tooltip("타겟 선정 기준")]
     [SerializeField] private TargetPriority targetPriority = TargetPriority.CameraDirection;
 
-    [Tooltip("캐릭터가 타겟 쪽으로 도는 데 걸리는 시간(초). 짧을수록 딱딱 꺾인다.")]
-    [SerializeField] private float softTurnDuration = 0.12f;
+    [Tooltip("캐릭터 보정이 유지되는 최대 시간(초)")]
+    [SerializeField] private float softTurnDuration = 0.25f;
+
+    [Tooltip("캐릭터 회전의 부드러움. 작을수록 빠르게 꺾인다. (SmoothDamp)")]
+    [SerializeField] private float softTurnSmoothTime = 0.06f;
 
     [Tooltip("명조의 '전투 카메라 수정'. 공격 시 카메라도 타겟을 향해 돌려준다.")]
     [SerializeField] private bool rotateCameraOnAttack = true;
 
-    [Tooltip("카메라 보정에 걸리는 시간(초). 캐릭터보다 느려야 화면이 덜 흔들린다.")]
-    [SerializeField] private float softCameraTurnDuration = 0.3f;
+    [Tooltip("카메라 보정이 유지되는 최대 시간(초)")]
+    [SerializeField] private float softCameraTurnDuration = 0.5f;
+
+    [Tooltip("카메라 회전의 부드러움. 캐릭터보다 커야 화면이 덜 흔들린다. (SmoothDamp)")]
+    [SerializeField] private float softCameraSmoothTime = 0.25f;
+
+    [Tooltip("이 이상 마우스를 움직이면 카메라 자동 보정을 중단한다. 플레이어 의도가 우선.")]
+    [SerializeField] private float manualOverrideThreshold = 0.6f;
+
+    [Header("전투 카메라 거리 (명조식 전투 시야)")]
+    [Tooltip("전투 중 카메라를 뒤로 빼서 시야를 넓힐지")]
+    [SerializeField] private bool useCombatCameraDistance = true;
+
+    [Tooltip("기본 카메라의 ThirdPersonFollow. 전투 중 거리를 조절한다.")]
+    [SerializeField] private CinemachineThirdPersonFollow followRig;
+
+    [Tooltip("전투 중 추가로 벌어지는 거리")]
+    [SerializeField] private float combatDistanceBonus = 1.2f;
+
+    [Tooltip("마지막 공격 후 이 시간이 지나면 평상시 거리로 복귀")]
+    [SerializeField] private float combatExitDelay = 2.5f;
+
+    [Tooltip("거리 변화의 부드러움 (SmoothDamp)")]
+    [SerializeField] private float distanceSmoothTime = 0.4f;
 
     [Header("탐지")]
     [SerializeField] private float lockOnRadius = 15f;
@@ -104,6 +129,11 @@ public class LockOnSystem : MonoBehaviour
     private Coroutine softTurnRoutine = null;
     private Coroutine softCameraRoutine = null;
 
+    // 전투 카메라 거리용 상태
+    private float baseCameraDistance = 0f;
+    private float distanceVelocity = 0f;
+    private float lastCombatTime = -999f;
+
     // --- 최적화 ---
     // OverlapSphere는 호출할 때마다 새 배열을 할당해 GC를 유발한다.
     // NonAlloc 버전에 재사용 버퍼를 넘겨 탐색 1회당 할당을 0으로 만든다.
@@ -132,10 +162,18 @@ public class LockOnSystem : MonoBehaviour
         {
             lockOnCam.Priority = inactivePriority;
         }
+
+        // 평상시 거리를 기억해둔다. 전투가 끝나면 여기로 돌아온다.
+        if (followRig != null)
+        {
+            baseCameraDistance = followRig.CameraDistance;
+        }
     }
 
     private void Update()
     {
+        UpdateCombatCameraDistance();
+
         if (Input.GetKeyDown(lockOnKey))
         {
             if (IsLockedOn)
@@ -200,6 +238,9 @@ public class LockOnSystem : MonoBehaviour
             return;
         }
 
+        // 전투 카메라 거리 유지 타이머 갱신
+        lastCombatTime = Time.time;
+
         if (softTurnRoutine != null)
         {
             StopCoroutine(softTurnRoutine);
@@ -214,6 +255,23 @@ public class LockOnSystem : MonoBehaviour
             }
             softCameraRoutine = StartCoroutine(SoftCameraTurnRoutine(target));
         }
+    }
+
+    // 명조는 전투 시야 거리와 일반 시야 거리를 따로 두고, 전투에 들어가면 카메라가 뒤로 빠진다.
+    // 좁은 화면에서 여러 적을 상대하기 어렵기 때문이다. 같은 동작을 재현한다.
+    // 급격히 바꾸면 멀미가 나므로 SmoothDamp로 서서히 움직인다.
+    private void UpdateCombatCameraDistance()
+    {
+        if (!useCombatCameraDistance || followRig == null)
+        {
+            return;
+        }
+
+        bool inCombat = IsLockedOn || (Time.time - lastCombatTime) < combatExitDelay;
+        float desired = inCombat ? baseCameraDistance + combatDistanceBonus : baseCameraDistance;
+
+        followRig.CameraDistance = Mathf.SmoothDamp(
+            followRig.CameraDistance, desired, ref distanceVelocity, distanceSmoothTime);
     }
 
     // 선정 방식에 따라 최적의 적을 하나 고른다.
@@ -277,12 +335,18 @@ public class LockOnSystem : MonoBehaviour
         return best;
     }
 
-    // 정해진 시간 동안만 캐릭터를 타겟 쪽으로 돌린다.
-    // 매 프레임 목표 각도를 다시 계산하므로 적이 움직여도 따라간다.
+    // 캐릭터를 타겟 쪽으로 돌린다.
+    //
+    // [변경] 예전에는 Slerp(startRotation, desired, elapsed/duration)로 '고정 시작값'에서
+    // 선형 보간했다. 두 가지가 부자연스러웠다.
+    //   1) 등속이라 기계적으로 꺾였다. 실제 게임 카메라는 빠르게 출발해 부드럽게 멎는다.
+    //   2) 10도를 돌든 170도를 돌든 똑같이 duration이 걸려, 큰 회전은 급하고 작은 회전은 굼떴다.
+    // SmoothDampAngle은 임계 감쇠 스프링이라 두 문제가 한 번에 해결된다.
+    // 회전량이 크면 알아서 오래, 작으면 짧게 걸린다.
     private IEnumerator SoftTurnRoutine(Transform target)
     {
         float elapsed = 0f;
-        Quaternion startRotation = selfTransform.rotation;
+        float yawVelocity = 0f;
 
         while (elapsed < softTurnDuration)
         {
@@ -298,9 +362,11 @@ public class LockOnSystem : MonoBehaviour
 
             if (direction.sqrMagnitude > 0.0001f)
             {
-                Quaternion desired = Quaternion.LookRotation(direction);
-                selfTransform.rotation = Quaternion.Slerp(
-                    startRotation, desired, elapsed / softTurnDuration);
+                float desiredYaw = Quaternion.LookRotation(direction).eulerAngles.y;
+                float newYaw = Mathf.SmoothDampAngle(
+                    selfTransform.eulerAngles.y, desiredYaw, ref yawVelocity, softTurnSmoothTime);
+
+                selfTransform.rotation = Quaternion.Euler(0f, newYaw, 0f);
             }
 
             yield return null;
@@ -312,14 +378,29 @@ public class LockOnSystem : MonoBehaviour
     // 명조의 '전투 카메라 수정'에 해당.
     // cameraTarget을 직접 돌리면 PlayerLook이 다음 프레임에 덮어써버리므로,
     // PlayerLook이 들고 있는 yaw 값 자체를 밀어 넣는다. 그래야 주체가 하나로 유지된다.
+    //
+    // [변경] 여기에 결정적인 문제가 있었다.
+    // 예전 코드는 startYaw를 고정해두고 LerpAngle(startYaw, desired, t)로 덮어썼다.
+    // PlayerLook이 yRotation += mouseX로 입력을 더해도 이 줄이 통째로 무시해버려서,
+    // 보정이 도는 동안 마우스가 아예 먹지 않았다. "카메라가 나와 싸우는" 느낌의 정체다.
+    //
+    // 이제 '현재값'을 기준으로 SmoothDamp한다. 플레이어가 이번 프레임에 더한 입력이
+    // 그대로 살아있는 상태에서 목표 쪽으로 당겨주는 형태라, 밀어내지 않고 거든다.
     private IEnumerator SoftCameraTurnRoutine(Transform target)
     {
         float elapsed = 0f;
-        float startYaw = freeLookScript.Yaw;
+        float yawVelocity = 0f;
 
         while (elapsed < softCameraTurnDuration)
         {
             if (target == null || !target.gameObject.activeInHierarchy || IsLockedOn)
+            {
+                break;
+            }
+
+            // 플레이어가 의도적으로 시점을 돌리면 자동 보정은 물러난다.
+            // 이게 없으면 "내가 돌리려는데 카메라가 계속 되돌아오는" 답답함이 생긴다.
+            if (Mathf.Abs(Input.GetAxis("Mouse X")) > manualOverrideThreshold)
             {
                 break;
             }
@@ -333,9 +414,8 @@ public class LockOnSystem : MonoBehaviour
             {
                 float desiredYaw = Quaternion.LookRotation(direction).eulerAngles.y;
 
-                // LerpAngle은 359도->1도 같은 경계를 알아서 짧은 쪽으로 돌려준다.
-                freeLookScript.Yaw = Mathf.LerpAngle(
-                    startYaw, desiredYaw, elapsed / softCameraTurnDuration);
+                freeLookScript.Yaw = Mathf.SmoothDampAngle(
+                    freeLookScript.Yaw, desiredYaw, ref yawVelocity, softCameraSmoothTime);
             }
 
             yield return null;
