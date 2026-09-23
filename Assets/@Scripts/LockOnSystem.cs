@@ -1,0 +1,353 @@
+using System.Collections.Generic;
+using Unity.Cinemachine;
+using UnityEngine;
+
+[DisallowMultipleComponent]
+public class LockOnSystem : MonoBehaviour
+{
+    [Header("입력")]
+    [Tooltip("락온 켜기/끄기")]
+    [SerializeField] private KeyCode lockOnKey = KeyCode.Mouse2;      // 마우스 휠 클릭
+    [Tooltip("다음 타겟으로 전환")]
+    [SerializeField] private KeyCode switchTargetKey = KeyCode.Tab;
+
+    [Header("탐지")]
+    [SerializeField] private float lockOnRadius = 15f;
+    [SerializeField] private LayerMask enemyLayer;
+    [SerializeField] private LayerMask obstacleLayer;
+    [Tooltip("시야 판정을 쏘는 눈높이")]
+    [SerializeField] private float eyeHeight = 1.0f;
+
+    [Header("회전")]
+    [SerializeField] private float rotationSpeed = 10f;
+
+    [Header("Cinemachine")]
+    [SerializeField] private CinemachineCamera lockOnCam;
+    [SerializeField] private CinemachineTargetGroup targetGroup;
+    [SerializeField] private int activePriority = 20;
+    [SerializeField] private int inactivePriority = -1;
+    [SerializeField] private float targetGroupWeight = 1f;
+    [SerializeField] private float targetGroupRadius = 2f;
+
+    [Header("UI")]
+    [SerializeField] private RectTransform lockOnMarker;
+    [SerializeField] private Vector3 markerOffset = new Vector3(0f, 1.5f, 0f);
+
+    [Header("락온 중 잠글 시점 조작")]
+    [Tooltip("마우스 시점 스크립트(PlayerLook). 락온 중에는 비활성화된다.")]
+    [SerializeField] private MonoBehaviour freeLookScript;
+
+    // 다른 스크립트(PlayerAttack 등)가 현재 타겟을 조회하는 통로.
+    // 예전에는 currentTarget이 private이라 공격 방향 보정이 불가능했다.
+    public Transform CurrentTarget { get; private set; }
+    public bool IsLockedOn => CurrentTarget != null;
+
+    // --- 최적화 ---
+    // OverlapSphere는 호출할 때마다 새 배열을 할당해 GC를 유발한다.
+    // NonAlloc 버전에 재사용 버퍼를 넘겨 탐색 1회당 할당을 0으로 만든다.
+    private const int MaxDetected = 32;
+    private readonly Collider[] detectBuffer = new Collider[MaxDetected];
+    private readonly List<Transform> candidates = new List<Transform>(MaxDetected);
+
+    private Camera mainCam;
+    private Transform selfTransform;
+    private float lockOnRadiusSqr;
+
+    private void Awake()
+    {
+        // transform 프로퍼티 접근도 네이티브 호출이라 루프에서 반복하면 손해다.
+        selfTransform = transform;
+        lockOnRadiusSqr = lockOnRadius * lockOnRadius;
+    }
+
+    private void Start()
+    {
+        mainCam = Camera.main;
+        ShowMarker(false);
+
+        // 시작 시 락온 카메라는 반드시 비활성 우선순위여야 한다.
+        if (lockOnCam != null)
+        {
+            lockOnCam.Priority = inactivePriority;
+        }
+    }
+
+    private void Update()
+    {
+        if (Input.GetKeyDown(lockOnKey))
+        {
+            if (IsLockedOn)
+            {
+                ReleaseLockOn();
+            }
+            else
+            {
+                AcquireNearestTarget();
+            }
+        }
+
+        if (!IsLockedOn)
+        {
+            return;
+        }
+
+        // 타겟이 죽었거나(SetActive(false)) 사라졌는지 매 프레임 확인.
+        // Enemy는 파괴가 아니라 비활성화되므로 null 검사만으로는 절대 걸러지지 않는다.
+        // 이걸 안 하면 보이지도 않는 시체를 계속 바라보며 카메라가 고정된다.
+        if (!IsTargetValid(CurrentTarget))
+        {
+            SwitchToNextTarget();
+            if (!IsLockedOn)
+            {
+                return;
+            }
+        }
+
+        if (Input.GetKeyDown(switchTargetKey))
+        {
+            SwitchToNextTarget();
+            if (!IsLockedOn)
+            {
+                return;
+            }
+        }
+
+        RotateTowardTarget();
+        UpdateMarker();
+    }
+
+    // --- 타겟 유효성 ---------------------------------------------------------
+
+    // 살아있고, 사거리 안이고, 시야가 가리지 않은 타겟만 유효하다.
+    private bool IsTargetValid(Transform target)
+    {
+        if (target == null || !target.gameObject.activeInHierarchy)
+        {
+            return false;
+        }
+
+        Vector3 toTarget = target.position - selfTransform.position;
+
+        // sqrMagnitude는 제곱근 계산을 건너뛴다. 비교만 할 거라면 항상 이쪽이 빠르다.
+        if (toTarget.sqrMagnitude > lockOnRadiusSqr)
+        {
+            return false;
+        }
+
+        return HasLineOfSight(target);
+    }
+
+    private bool HasLineOfSight(Transform target)
+    {
+        Vector3 origin = selfTransform.position + Vector3.up * eyeHeight;
+        Vector3 direction = (target.position + Vector3.up * eyeHeight) - origin;
+        float distance = direction.magnitude;
+
+        if (distance <= Mathf.Epsilon)
+        {
+            return true;
+        }
+
+        return !Physics.Raycast(origin, direction / distance, distance, obstacleLayer);
+    }
+
+    // --- 타겟 탐색 -----------------------------------------------------------
+
+    // 유효한 적들을 candidates에 채운다. 반환값은 개수.
+    private int CollectCandidates()
+    {
+        candidates.Clear();
+
+        int count = Physics.OverlapSphereNonAlloc(
+            selfTransform.position, lockOnRadius, detectBuffer, enemyLayer);
+
+        for (int i = 0; i < count; i++)
+        {
+            Transform candidate = detectBuffer[i].transform;
+            if (IsTargetValid(candidate))
+            {
+                candidates.Add(candidate);
+            }
+        }
+
+        return candidates.Count;
+    }
+
+    private void AcquireNearestTarget()
+    {
+        if (CollectCandidates() == 0)
+        {
+            return;
+        }
+
+        Transform nearest = null;
+        float nearestSqr = float.MaxValue;
+        Vector3 origin = selfTransform.position;
+
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            float sqr = (candidates[i].position - origin).sqrMagnitude;
+            if (sqr < nearestSqr)
+            {
+                nearestSqr = sqr;
+                nearest = candidates[i];
+            }
+        }
+
+        BeginLockOn(nearest);
+    }
+
+    // Tab을 누를 때마다 화면 왼쪽 -> 오른쪽 순서로 다음 적에게 넘어간다.
+    // 마지막 적에서 누르면 처음으로 돌아온다(순환).
+    private void SwitchToNextTarget()
+    {
+        if (CollectCandidates() == 0)
+        {
+            ReleaseLockOn();
+            return;
+        }
+
+        // 화면 X좌표로 정렬해야 "왼쪽에서 오른쪽으로 넘어간다"는 감각과 일치한다.
+        candidates.Sort(CompareByScreenX);
+
+        int currentIndex = candidates.IndexOf(CurrentTarget);
+        int nextIndex = (currentIndex + 1) % candidates.Count;
+
+        SetTarget(candidates[nextIndex]);
+    }
+
+    private int CompareByScreenX(Transform a, Transform b)
+    {
+        float ax = mainCam.WorldToScreenPoint(a.position).x;
+        float bx = mainCam.WorldToScreenPoint(b.position).x;
+        return ax.CompareTo(bx);
+    }
+
+    // --- 락온 상태 전환 -------------------------------------------------------
+
+    private void BeginLockOn(Transform target)
+    {
+        if (target == null)
+        {
+            return;
+        }
+
+        SetTarget(target);
+
+        if (lockOnCam != null)
+        {
+            lockOnCam.Priority = activePriority;
+        }
+
+        // 락온 중에는 마우스 시점 조작을 잠근다.
+        // 이게 없으면 캐릭터는 적을 보는데 카메라는 엉뚱한 곳을 보는 상태가 된다.
+        if (freeLookScript != null)
+        {
+            freeLookScript.enabled = false;
+        }
+
+        ShowMarker(true);
+    }
+
+    // 타겟 그룹 멤버 교체. 이전 타겟을 반드시 빼야 그룹이 계속 부풀지 않는다.
+    private void SetTarget(Transform target)
+    {
+        if (targetGroup != null)
+        {
+            if (CurrentTarget != null)
+            {
+                targetGroup.RemoveMember(CurrentTarget);
+            }
+
+            if (target != null)
+            {
+                targetGroup.AddMember(target, targetGroupWeight, targetGroupRadius);
+            }
+        }
+
+        CurrentTarget = target;
+    }
+
+    public void ReleaseLockOn()
+    {
+        SetTarget(null);
+
+        if (lockOnCam != null)
+        {
+            // 기존 카메라의 Priority는 Enabled=false(기본값 0)다.
+            // 그래서 해제값이 0 이상이면 락온 카메라가 계속 이겨서 시점이 안 돌아온다.
+            // 반드시 기본 카메라보다 낮은 값이어야 한다.
+            lockOnCam.Priority = inactivePriority;
+        }
+
+        if (freeLookScript != null)
+        {
+            freeLookScript.enabled = true;
+        }
+
+        ShowMarker(false);
+    }
+
+    // --- 연출 ---------------------------------------------------------------
+
+    private void RotateTowardTarget()
+    {
+        Vector3 lookDirection = CurrentTarget.position - selfTransform.position;
+        lookDirection.y = 0f;   // 적이 위아래에 있어도 캐릭터가 기울지 않게
+
+        if (lookDirection.sqrMagnitude < 0.0001f)
+        {
+            return;
+        }
+
+        Quaternion lookRotation = Quaternion.LookRotation(lookDirection);
+        selfTransform.rotation = Quaternion.Slerp(
+            selfTransform.rotation, lookRotation, Time.deltaTime * rotationSpeed);
+    }
+
+    private void UpdateMarker()
+    {
+        if (lockOnMarker == null)
+        {
+            return;
+        }
+
+        Vector3 screenPos = mainCam.WorldToScreenPoint(CurrentTarget.position + markerOffset);
+
+        // z가 음수면 타겟이 카메라 뒤에 있다는 뜻. 그대로 그리면 화면에 반대로 찍힌다.
+        bool visible = screenPos.z > 0f;
+        if (lockOnMarker.gameObject.activeSelf != visible)
+        {
+            lockOnMarker.gameObject.SetActive(visible);
+        }
+
+        if (visible)
+        {
+            lockOnMarker.position = screenPos;
+        }
+    }
+
+    private void ShowMarker(bool visible)
+    {
+        if (lockOnMarker != null && lockOnMarker.gameObject.activeSelf != visible)
+        {
+            lockOnMarker.gameObject.SetActive(visible);
+        }
+    }
+
+    // 컴포넌트가 꺼지거나 오브젝트가 비활성화될 때 상태가 남아있으면
+    // 다음에 켰을 때 카메라 우선순위와 시점 조작이 어긋난 채로 시작된다.
+    private void OnDisable()
+    {
+        if (IsLockedOn)
+        {
+            ReleaseLockOn();
+        }
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = new Color(1f, 0.6f, 0f, 0.35f);
+        Gizmos.DrawWireSphere(transform.position, lockOnRadius);
+    }
+}

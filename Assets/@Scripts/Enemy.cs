@@ -14,6 +14,7 @@ public class Enemy : MonoBehaviour
     private float maxHp = 100f;
 
 
+
     [SerializeField] private float chaseSpeed = 6.0f;
 
     // [추가] 공격 사거리.

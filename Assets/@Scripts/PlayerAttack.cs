@@ -3,51 +3,57 @@ using UnityEngine;
 
 public class PlayerAttack : MonoBehaviour
 {
-    // [변경] OnControllerColliderHit 방식을 전부 걷어냈다.
-    // 그 방식은 좌클릭과 무관하게 "몸이 닿기만 하면" 데미지가 들어갔고,
+    // OnControllerColliderHit 방식은 좌클릭과 무관하게 "몸이 닿기만 하면" 데미지가 들어갔고,
     // 닿아 있는 동안 매 프레임 호출돼서 쿨타임으로 억지로 막아야 했다.
-    // 이제는 펀치 애니메이션의 타격 시점에 PlayerAnimation이 DoAttack()을 불러준다.
+    // 지금은 펀치 애니메이션의 타격 시점에 PlayerAnimation이 DoAttack()을 불러준다.
 
     [SerializeField] private float playerAttackDamage = 10f;
 
-    // [추가] 주먹이 닿는 범위. 플레이어 위치에서 바라보는 방향으로 이만큼 앞에
+    // 주먹이 닿는 범위. 조준 방향으로 attackRange만큼 앞에
     // 반지름 attackRadius짜리 판정 구를 만든다.
     [SerializeField] private float attackRange = 0.8f;
     [SerializeField] private float attackRadius = 0.7f;
 
-    // [추가] 판정 구의 높이(발밑 기준). 상체 높이에 맞춰야 적이 제대로 걸린다.
+    // 판정 구의 높이(발밑 기준). 상체 높이에 맞춰야 적이 제대로 걸린다.
     [SerializeField] private float attackHeight = 1.0f;
+
+    // [추가] 적만 검사하도록 레이어로 걸러낸다.
+    // 예전에는 주변 콜라이더를 전부 긁어온 뒤 태그로 걸렀는데,
+    // 지형/벽/플레이어까지 매번 배열에 담기므로 낭비였다.
+    [SerializeField] private LayerMask enemyLayer;
 
     private PlayerController playerController = null;
 
+    // [추가] 락온 중이면 카메라가 아니라 타겟 방향으로 때려야 한다.
+    private LockOnSystem lockOnSystem = null;
+
+    // [최적화] OverlapSphere는 호출할 때마다 배열을 새로 할당한다.
+    // 펀치는 콤보로 연달아 나가므로 NonAlloc + 재사용 버퍼로 GC를 없앤다.
+    private const int MaxHits = 16;
+    private readonly Collider[] hitBuffer = new Collider[MaxHits];
+
+    private Transform selfTransform;
+
     private void Awake()
     {
-        // [추가] 조준 방향을 구하기 위해 PlayerController를 캐싱한다.
-        // Player 루트 오브젝트는 회전하지 않아서(항상 rotation 0) transform.forward를 쓰면
-        // 어디를 보고 있든 항상 월드 +Z로만 때리게 된다.
-        // 이동 방향도 cameraTransform 기준으로 계산하고 있으므로 공격도 같은 기준을 쓴다.
+        selfTransform = transform;
         playerController = GetComponent<PlayerController>();
+        lockOnSystem = GetComponent<LockOnSystem>();
     }
 
-    // [추가] 펀치 모션의 타격 시점에 PlayerAnimation.OnPunchHit을 통해 호출된다.
+    // 펀치 모션의 타격 시점에 PlayerAnimation.OnPunchHit을 통해 호출된다.
     // 콤보 1타/2타/3타마다 각각 한 번씩 호출되므로 별도 쿨타임이 필요 없다.
     public void DoAttack()
     {
-        Vector3 forward = playerController.cameraTransform.forward;
-        forward.y = 0f;   // 위아래를 보고 있어도 주먹은 수평으로 나가게 한다
-        forward.Normalize();
+        Vector3 center = selfTransform.position
+                       + Vector3.up * attackHeight
+                       + GetAimDirection() * attackRange;
 
-        Vector3 center = transform.position + Vector3.up * attackHeight + forward * attackRange;
+        int count = Physics.OverlapSphereNonAlloc(center, attackRadius, hitBuffer, enemyLayer);
 
-        Collider[] hits = Physics.OverlapSphere(center, attackRadius);
-        foreach (var hit in hits)
+        for (int i = 0; i < count; i++)
         {
-            if (!hit.CompareTag("Enemy"))
-            {
-                continue;
-            }
-
-            Enemy enemy = hit.GetComponent<Enemy>();
+            Enemy enemy = hitBuffer[i].GetComponent<Enemy>();
             if (enemy != null)
             {
                 enemy.EnemyTakeDamage(playerAttackDamage);
@@ -55,7 +61,31 @@ public class PlayerAttack : MonoBehaviour
         }
     }
 
-    // [추가] 씬 뷰에서 공격 판정 범위를 눈으로 확인하기 위한 기즈모.
+    // [추가] 조준 방향 결정.
+    // 락온 중이면 타겟 방향, 아니면 기존대로 카메라 방향을 쓴다.
+    // Player 루트는 스스로 회전하지 않으므로 transform.forward는 쓸 수 없다.
+    // (락온 중에는 LockOnSystem이 루트를 회전시키지만, 회전이 Slerp로 따라가는 중이라
+    //  transform.forward를 쓰면 아직 적을 덜 바라본 각도로 판정이 나간다.
+    //  그래서 락온 중에도 타겟 실제 위치를 직접 보는 편이 정확하다.)
+    private Vector3 GetAimDirection()
+    {
+        if (lockOnSystem != null && lockOnSystem.IsLockedOn)
+        {
+            Vector3 toTarget = lockOnSystem.CurrentTarget.position - selfTransform.position;
+            toTarget.y = 0f;
+
+            if (toTarget.sqrMagnitude > 0.0001f)
+            {
+                return toTarget.normalized;
+            }
+        }
+
+        Vector3 forward = playerController.cameraTransform.forward;
+        forward.y = 0f;   // 위아래를 보고 있어도 주먹은 수평으로 나가게 한다
+        return forward.normalized;
+    }
+
+    // 씬 뷰에서 공격 판정 범위를 눈으로 확인하기 위한 기즈모.
     // 게임 화면에는 안 보이고 에디터에서만 보인다.
     private void OnDrawGizmosSelected()
     {
