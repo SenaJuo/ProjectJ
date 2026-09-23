@@ -30,6 +30,9 @@ public class LockOnSystem : MonoBehaviour
     [Tooltip("락온 중 카메라가 내려다보는 각도(음수가 위에서 아래)")]
     [SerializeField] private float lockOnCameraPitch = -8f;
 
+    [Tooltip("카메라가 플레이어 뒤로 정렬되는 속도. 캐릭터 회전보다 느려야 카메라가 덜 흔들린다.")]
+    [SerializeField] private float cameraAlignSpeed = 4f;
+
     [Header("Cinemachine")]
     [SerializeField] private CinemachineCamera lockOnCam;
     [SerializeField] private CinemachineTargetGroup targetGroup;
@@ -122,7 +125,7 @@ public class LockOnSystem : MonoBehaviour
         }
 
         RotateTowardTarget();
-        RotateCameraTowardTarget();
+        AlignCameraBehindPlayer();
         UpdateMarker();
     }
 
@@ -315,28 +318,25 @@ public class LockOnSystem : MonoBehaviour
             selfTransform.rotation, lookRotation, Time.deltaTime * rotationSpeed);
     }
 
-    // [추가] 카메라 기준 트랜스폼을 타겟 방향으로 돌린다.
-    // 이게 있어야 카메라가 "플레이어 뒤에서 적을 바라보는" 정상적인 락온 구도가 된다.
-    private void RotateCameraTowardTarget()
+    // [전면 수정] 예전에는 여기서 cameraTarget의 '월드' 회전을 타겟 방향으로 덮어썼다.
+    // 그런데 cameraTarget은 Player의 자식이라, Player가 회전하면 월드 회전이 이미 같이 움직인다.
+    // 거기에 월드 회전을 또 덮어쓰니 매 프레임 회전 델타가 중복 적용됐고,
+    // ThirdPersonFollow(위치)와 RotationComposer(회전)까지 끼어들어 카메라가 진동했다.
+    //
+    // 이제는 '로컬' 회전만 다룬다. 로컬을 (pitch, 0, 0)으로 수렴시키면
+    // cameraTarget은 항상 Player 정면 뒤쪽을 보게 되고, 적을 향하는 일은 Player 회전이 전담한다.
+    // 회전 주체가 하나로 줄어들어 되먹임이 사라진다.
+    private void AlignCameraBehindPlayer()
     {
         if (cameraTarget == null)
         {
             return;
         }
 
-        Vector3 lookDirection = CurrentTarget.position - selfTransform.position;
-        lookDirection.y = 0f;
+        Quaternion desiredLocal = Quaternion.Euler(lockOnCameraPitch, 0f, 0f);
 
-        if (lookDirection.sqrMagnitude < 0.0001f)
-        {
-            return;
-        }
-
-        float yaw = Quaternion.LookRotation(lookDirection).eulerAngles.y;
-        Quaternion desired = Quaternion.Euler(lockOnCameraPitch, yaw, 0f);
-
-        cameraTarget.rotation = Quaternion.Slerp(
-            cameraTarget.rotation, desired, Time.deltaTime * rotationSpeed);
+        cameraTarget.localRotation = Quaternion.Slerp(
+            cameraTarget.localRotation, desiredLocal, Time.deltaTime * cameraAlignSpeed);
     }
 
     private void UpdateMarker()

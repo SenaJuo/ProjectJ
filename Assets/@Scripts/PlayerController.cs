@@ -44,6 +44,17 @@ namespace ProjectJ
         public float MoveBlend { get; private set; }
         // 애니메이터 Blend Tree용 값: 0=Idle, 1=Walking, 2=Running(sprintSpeed 도달 시)
 
+        // [추가] 락온 중인지 확인용.
+        // 아래 Move()의 캐릭터 회전과 LockOnSystem의 캐릭터 회전이 둘 다 매 프레임
+        // transform.rotation을 덮어써서 서로 싸우고 있었다. 락온 중에는 회전 주체를
+        // LockOnSystem 하나로 넘긴다.
+        private LockOnSystem lockOnSystem = null;
+
+        void Awake()
+        {
+            lockOnSystem = GetComponent<LockOnSystem>();
+        }
+
         void Update()
         {
             Move();
@@ -84,7 +95,14 @@ namespace ProjectJ
             moveDirection = cameraTransform.TransformDirection(moveDirection);
             // moveDirection 값은 카메라 위치
 
-            if (inputMagnitude > 0.1f)
+            // [변경] 락온 중이 아닐 때만 이동 방향으로 회전한다.
+            // 락온 중에 이걸 같이 돌리면 LockOnSystem(적 방향)과 서로 덮어쓰면서
+            // 방향키를 누를 때마다 카메라까지 휘청이는 되먹임이 생긴다.
+            //   이동 방향은 카메라 기준 -> 카메라는 CameraTarget 기준 -> CameraTarget은 Player 자식
+            //   -> Player를 회전시키면 다시 이동 방향이 바뀜 (무한 루프)
+            bool lockedOn = lockOnSystem != null && lockOnSystem.IsLockedOn;
+
+            if (!lockedOn && inputMagnitude > 0.1f)
             {
                 Vector3 facingDirection = new Vector3(moveDirection.x, 0f, moveDirection.z);
                 if (facingDirection.sqrMagnitude > 0.0001f)
