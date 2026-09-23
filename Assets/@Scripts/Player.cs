@@ -39,7 +39,14 @@ public class Player : MonoBehaviour
             if (playerAnimation != null)
             {
                 playerAnimation.GetSetFloat("Move speed", playerController.MoveBlend);
-                if (!weapon.IsEquipped) { 
+                // [추가] 마우스 우클릭 회피.
+                // 공격보다 먼저 확인해야 공격 중에도 회피로 캔슬할 수 있다.
+                if (Input.GetMouseButtonDown(1))
+                {
+                    playerController.TryDodge();
+                }
+
+                if (!weapon.IsEquipped) {
                 Hook();
                 }
                 if (playerController.JustJumped)
@@ -74,6 +81,14 @@ public class Player : MonoBehaviour
 
         public void PlayerTakeDamage(float _damage)
         {
+            // [추가] 회피 무적 시간 중에는 피해를 무시한다.
+            // 이게 없으면 회피가 그냥 '구르는 모션'일 뿐 방어 수단이 되지 못한다.
+            if (playerController != null && playerController.IsInvincible)
+            {
+                Debug.Log("회피 성공! 피해 무시");
+                return;
+            }
+
             playerHp -= _damage;
             if(playerHp > 0)
             {

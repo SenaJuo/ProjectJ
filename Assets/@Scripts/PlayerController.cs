@@ -53,6 +53,32 @@ namespace ProjectJ
         // [추가] 공격 경직 판단용.
         private PlayerAnimation playerAnimation = null;
 
+        [Header("회피 (마우스 우클릭)")]
+        [Tooltip("회피 지속 시간. Animator의 Roll 상태 재생 시간과 맞춰야 자연스럽다.")]
+        [SerializeField] private float dodgeDuration = 0.95f;
+
+        [Tooltip("회피 이동 속도")]
+        [SerializeField] private float dodgeSpeed = 9f;
+
+        [Tooltip("회피 후 다시 회피할 수 있게 되기까지의 시간")]
+        [SerializeField] private float dodgeCooldown = 0.6f;
+
+        [Tooltip("무적 시간. 회피 시작부터 이 시간 동안 피해를 받지 않는다.")]
+        [SerializeField] private float invincibleDuration = 0.5f;
+
+        // 회피 상태
+        private bool isDodging = false;
+        private Vector3 dodgeDirection = Vector3.zero;
+        private float dodgeEndTime = 0f;
+        private float lastDodgeTime = -999f;
+        private float invincibleEndTime = 0f;
+
+        // 회피 중에는 이동/회전을 회피가 전담한다.
+        public bool IsDodging { get { return isDodging; } }
+
+        // Player.cs가 피해 처리 전에 확인한다.
+        public bool IsInvincible { get { return Time.time < invincibleEndTime; } }
+
         void Awake()
         {
             lockOnSystem = GetComponent<LockOnSystem>();
@@ -64,8 +90,90 @@ namespace ProjectJ
             Move();
         }
 
+        // [추가] 회피 시도. Player.cs가 우클릭을 감지해 호출한다.
+        // 성공하면 true.
+        public bool TryDodge()
+        {
+            if (isDodging || Time.time < lastDodgeTime + dodgeCooldown)
+            {
+                return false;
+            }
+
+            // 공중에서는 회피 불가 (점프와 겹쳐 이상해진다)
+            if (!characterController.isGrounded)
+            {
+                return false;
+            }
+
+            // 방향 결정: 이동 입력이 있으면 그쪽, 없으면 캐릭터 정면.
+            // 입력이 없을 때 뒤로 빼는 게임도 많지만, 정면이 카메라 기준과 일치해 덜 헷갈린다.
+            float h = Input.GetAxis("Horizontal");
+            float v = Input.GetAxis("Vertical");
+            Vector3 input = new Vector3(h, 0f, v);
+
+            if (input.sqrMagnitude > 0.01f)
+            {
+                dodgeDirection = cameraTransform.TransformDirection(input.normalized);
+                dodgeDirection.y = 0f;
+                dodgeDirection.Normalize();
+            }
+            else
+            {
+                dodgeDirection = transform.forward;
+            }
+
+            // 구르는 방향을 바라보게 즉시 회전시킨다.
+            // 옆으로 구르는데 정면을 보고 있으면 어색하다.
+            transform.rotation = Quaternion.LookRotation(dodgeDirection);
+
+            isDodging = true;
+            dodgeEndTime = Time.time + dodgeDuration;
+            lastDodgeTime = Time.time;
+            invincibleEndTime = Time.time + invincibleDuration;
+
+            // 공격 중이었다면 콤보를 끊고 빠져나간다 (dodge cancel).
+            if (playerAnimation != null)
+            {
+                playerAnimation.Roll();
+            }
+
+            return true;
+        }
+
+        // 회피 중 이동 처리. Move()가 일반 이동 대신 이걸 탄다.
+        private void DodgeMove()
+        {
+            if (Time.time >= dodgeEndTime)
+            {
+                isDodging = false;
+                if (playerAnimation != null)
+                {
+                    playerAnimation.EndRoll();
+                }
+                return;
+            }
+
+            // 회피 중에도 중력은 적용한다. 안 그러면 절벽에서 공중을 가로지른다.
+            yVelocity = characterController.isGrounded ? -2f : yVelocity + gravity * Time.deltaTime;
+
+            Vector3 motion = dodgeDirection * dodgeSpeed;
+            motion.y = yVelocity;
+            characterController.Move(motion * Time.deltaTime);
+
+            // 구르는 동안 애니메이터는 Roll 상태가 재생되므로 이동 블렌드는 0으로 둔다.
+            MoveBlend = 0f;
+        }
+
         void Move()
         {
+            // [추가] 회피 중에는 회피가 이동을 전담한다.
+            // 일반 이동 로직이 같이 돌면 방향이 섞여 구르기가 휘어진다.
+            if (isDodging)
+            {
+                DodgeMove();
+                return;
+            }
+
             float h = Input.GetAxis("Horizontal");
             float v = Input.GetAxis("Vertical");
 
@@ -81,7 +189,9 @@ namespace ProjectJ
 
             float inputMagnitude = Mathf.Clamp01(new Vector2(h, v).magnitude);
 
-            bool sprintHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || Input.GetMouseButton(1);
+            // [변경] 우클릭을 달리기에서 제외했다. 회피에 할당됐기 때문.
+            // 둘 다 두면 회피할 때마다 달리기가 같이 켜진다.
+            bool sprintHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             IsRunning = sprintHeld && inputMagnitude > 0.1f;
 
             float targetMoveSpeed = inputMagnitude <= 0.1f ? 0f : (IsRunning ? sprintSpeed : moveSpeed);

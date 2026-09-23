@@ -9,9 +9,11 @@ public class PlayerAnimation : MonoBehaviour
 
     private const int BaseLayerIndex = 0;
     private const string LocomotionState = "Blend Tree";
+    private const string RollState = "Roll";
     private const string RunningJumpState = "Jump";
     private const string StandingJumpState = "Jumping";
     private const float JumpTransitionDuration = 0.1f;
+    private const float RollTransitionDuration = 0.05f;   // 회피는 즉각 반응해야 하므로 짧게
 
     private Animator animator = null;
     private int punchLayerIndex = -1;
@@ -182,6 +184,49 @@ public class PlayerAnimation : MonoBehaviour
         yield return new WaitForSeconds(moveLockDuration);
         IsMovementLocked = false;
         moveLockRoutine = null;
+    }
+
+    // [추가] 회피 구르기 재생.
+    // 명조가 경직을 두고도 답답하지 않은 이유가 이것이다.
+    // 공격 중이었다면 콤보를 끊고 회피로 빠져나간다(dodge cancel).
+    public void Roll()
+    {
+        CancelCombo();
+        animator.CrossFade(RollState, RollTransitionDuration, BaseLayerIndex, 0f);
+    }
+
+    // 회피가 끝나면 다시 로코모션으로 돌아온다.
+    public void EndRoll()
+    {
+        animator.CrossFade(LocomotionState, RollTransitionDuration, BaseLayerIndex, 0f);
+    }
+
+    // [추가] 진행 중인 펀치 콤보를 즉시 중단한다.
+    // 코루틴만 멈추면 상태가 남으므로, 레이어 가중치와 플래그까지 되돌려야
+    // 다음 공격이 정상적으로 시작된다.
+    public void CancelCombo()
+    {
+        if (comboRoutine != null)
+        {
+            StopCoroutine(comboRoutine);
+            comboRoutine = null;
+        }
+
+        if (moveLockRoutine != null)
+        {
+            StopCoroutine(moveLockRoutine);
+            moveLockRoutine = null;
+        }
+
+        nextQueued = false;
+        comboStep = 0;
+        IsMovementLocked = false;
+
+        if (punchLayerIndex >= 0)
+        {
+            animator.CrossFade(PunchIdleState, ComboTransitionDuration, punchLayerIndex, 0f);
+            animator.SetLayerWeight(punchLayerIndex, 0f);
+        }
     }
 
     public void Jump(bool isRunning)

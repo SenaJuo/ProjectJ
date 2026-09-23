@@ -2031,6 +2031,10 @@ MonoBehaviour:
   rotationSpeed: 12
   gravity: -15
   yVelocity: 0
+  dodgeDuration: 0.95
+  dodgeSpeed: 9
+  dodgeCooldown: 0.6
+  invincibleDuration: 0.5
 --- !u!143 &1667963619
 CharacterController:
   m_ObjectHideFlags: 0
@@ -2106,6 +2110,8 @@ MonoBehaviour:
   targetPriority: 1
   softTurnDuration: 0.25
   softTurnSmoothTime: 0.06
+  maxTurnSpeed: 540
+  maxAssistAngle: 100
   rotateCameraOnAttack: 1
   softCameraTurnDuration: 0.5
   softCameraSmoothTime: 0.15
@@ -2220,6 +2226,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b72d53c736f790748b7c5f224c1be762, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectJ.PlayerAnimation
+  moveLockDuration: 0.3
 --- !u!1 &1781592903
 GameObject:
   m_ObjectHideFlags: 0
