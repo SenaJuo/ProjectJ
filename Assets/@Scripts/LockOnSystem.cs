@@ -21,6 +21,15 @@ public class LockOnSystem : MonoBehaviour
     [Header("회전")]
     [SerializeField] private float rotationSpeed = 10f;
 
+    // [추가] 카메라가 따라다니는 기준 트랜스폼(PlayerLook이 조작하는 것과 동일).
+    // 락온 중에는 PlayerLook이 꺼지는데, 그러면 CameraTarget은 부모(Player)를 따라
+    // 회전만 할 뿐 타겟을 바라보지 않는다. 그 상태로 ThirdPersonFollow가 카메라를 배치하면
+    // 엉뚱한 각도에서 적을 억지로 쳐다보는 그림이 나온다. 그래서 직접 돌려준다.
+    [SerializeField] private Transform cameraTarget;
+
+    [Tooltip("락온 중 카메라가 내려다보는 각도(음수가 위에서 아래)")]
+    [SerializeField] private float lockOnCameraPitch = -8f;
+
     [Header("Cinemachine")]
     [SerializeField] private CinemachineCamera lockOnCam;
     [SerializeField] private CinemachineTargetGroup targetGroup;
@@ -113,6 +122,7 @@ public class LockOnSystem : MonoBehaviour
         }
 
         RotateTowardTarget();
+        RotateCameraTowardTarget();
         UpdateMarker();
     }
 
@@ -303,6 +313,30 @@ public class LockOnSystem : MonoBehaviour
         Quaternion lookRotation = Quaternion.LookRotation(lookDirection);
         selfTransform.rotation = Quaternion.Slerp(
             selfTransform.rotation, lookRotation, Time.deltaTime * rotationSpeed);
+    }
+
+    // [추가] 카메라 기준 트랜스폼을 타겟 방향으로 돌린다.
+    // 이게 있어야 카메라가 "플레이어 뒤에서 적을 바라보는" 정상적인 락온 구도가 된다.
+    private void RotateCameraTowardTarget()
+    {
+        if (cameraTarget == null)
+        {
+            return;
+        }
+
+        Vector3 lookDirection = CurrentTarget.position - selfTransform.position;
+        lookDirection.y = 0f;
+
+        if (lookDirection.sqrMagnitude < 0.0001f)
+        {
+            return;
+        }
+
+        float yaw = Quaternion.LookRotation(lookDirection).eulerAngles.y;
+        Quaternion desired = Quaternion.Euler(lockOnCameraPitch, yaw, 0f);
+
+        cameraTarget.rotation = Quaternion.Slerp(
+            cameraTarget.rotation, desired, Time.deltaTime * rotationSpeed);
     }
 
     private void UpdateMarker()
