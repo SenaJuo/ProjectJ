@@ -10,6 +10,15 @@ namespace ProjectJ
         float xRotation = 0f;
         float yRotation = 0f;
 
+        // [추가] 소프트 락온(명조식 전투 카메라)이 시점을 보정할 때 쓰는 통로.
+        // cameraTarget.rotation을 밖에서 직접 건드리면 이 스크립트가 다음 프레임에
+        // 곧바로 덮어써버린다. 그래서 회전값 자체를 여기에 밀어 넣어야 한다.
+        public float Yaw
+        {
+            get { return yRotation; }
+            set { yRotation = value; }
+        }
+
         void Start()
         {
             Cursor.lockState = CursorLockMode.Locked;

@@ -61,17 +61,19 @@ public class PlayerAttack : MonoBehaviour
         }
     }
 
-    // [추가] 조준 방향 결정.
-    // 락온 중이면 타겟 방향, 아니면 기존대로 카메라 방향을 쓴다.
-    // Player 루트는 스스로 회전하지 않으므로 transform.forward는 쓸 수 없다.
-    // (락온 중에는 LockOnSystem이 루트를 회전시키지만, 회전이 Slerp로 따라가는 중이라
-    //  transform.forward를 쓰면 아직 적을 덜 바라본 각도로 판정이 나간다.
-    //  그래서 락온 중에도 타겟 실제 위치를 직접 보는 편이 정확하다.)
+    // 조준 방향 결정.
+    // [변경] AimTarget은 하드 락온 타겟이거나, 소프트 락온이 공격 순간 잡은 적이다.
+    // 둘 중 하나라도 있으면 그쪽으로 판정을 낸다.
+    //
+    // 회전이 Slerp로 따라가는 중이라 transform.forward를 쓰면
+    // 아직 적을 덜 바라본 각도로 판정이 나간다. 타겟 실제 위치를 직접 보는 편이 정확하다.
     private Vector3 GetAimDirection()
     {
-        if (lockOnSystem != null && lockOnSystem.IsLockedOn)
+        Transform aimTarget = lockOnSystem != null ? lockOnSystem.AimTarget : null;
+
+        if (aimTarget != null && aimTarget.gameObject.activeInHierarchy)
         {
-            Vector3 toTarget = lockOnSystem.CurrentTarget.position - selfTransform.position;
+            Vector3 toTarget = aimTarget.position - selfTransform.position;
             toTarget.y = 0f;
 
             if (toTarget.sqrMagnitude > 0.0001f)

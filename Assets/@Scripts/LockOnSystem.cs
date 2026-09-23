@@ -1,15 +1,44 @@
+using System.Collections;
 using System.Collections.Generic;
+using ProjectJ;
 using Unity.Cinemachine;
 using UnityEngine;
 
 [DisallowMultipleComponent]
 public class LockOnSystem : MonoBehaviour
 {
+    // 명조의 타겟 선정 방식 3종을 그대로 옮겼다.
+    public enum TargetPriority
+    {
+        MoveDirection,     // 이동 방향 우선
+        CameraDirection,   // 카메라 방향 우선
+        Distance,          // 거리 우선
+    }
+
     [Header("입력")]
-    [Tooltip("락온 켜기/끄기")]
+    [Tooltip("하드 락온 켜기/끄기 (보스전용)")]
     [SerializeField] private KeyCode lockOnKey = KeyCode.Mouse2;      // 마우스 휠 클릭
     [Tooltip("다음 타겟으로 전환")]
     [SerializeField] private KeyCode switchTargetKey = KeyCode.Tab;
+
+    [Header("소프트 락온 (명조식 반자동 조준 · 기본 동작)")]
+    [Tooltip("공격할 때 근처 적에게 자동으로 유도할지")]
+    [SerializeField] private bool softLockEnabled = true;
+
+    [Tooltip("공격이 유도되는 범위. 하드 락온 범위보다 좁게 잡아야 엉뚱한 적을 안 친다.")]
+    [SerializeField] private float softLockRadius = 6f;
+
+    [Tooltip("타겟 선정 기준")]
+    [SerializeField] private TargetPriority targetPriority = TargetPriority.CameraDirection;
+
+    [Tooltip("캐릭터가 타겟 쪽으로 도는 데 걸리는 시간(초). 짧을수록 딱딱 꺾인다.")]
+    [SerializeField] private float softTurnDuration = 0.12f;
+
+    [Tooltip("명조의 '전투 카메라 수정'. 공격 시 카메라도 타겟을 향해 돌려준다.")]
+    [SerializeField] private bool rotateCameraOnAttack = true;
+
+    [Tooltip("카메라 보정에 걸리는 시간(초). 캐릭터보다 느려야 화면이 덜 흔들린다.")]
+    [SerializeField] private float softCameraTurnDuration = 0.3f;
 
     [Header("탐지")]
     [SerializeField] private float lockOnRadius = 15f;
@@ -45,14 +74,35 @@ public class LockOnSystem : MonoBehaviour
     [SerializeField] private RectTransform lockOnMarker;
     [SerializeField] private Vector3 markerOffset = new Vector3(0f, 1.5f, 0f);
 
-    [Header("락온 중 잠글 시점 조작")]
-    [Tooltip("마우스 시점 스크립트(PlayerLook). 락온 중에는 비활성화된다.")]
-    [SerializeField] private MonoBehaviour freeLookScript;
+    [Header("시점 조작")]
+    [Tooltip("마우스 시점 스크립트(PlayerLook). 하드 락온 중에는 비활성화되고, 소프트 락온은 이걸 통해 시점을 보정한다.")]
+    [SerializeField] private PlayerLook freeLookScript;
 
     // 다른 스크립트(PlayerAttack 등)가 현재 타겟을 조회하는 통로.
     // 예전에는 currentTarget이 private이라 공격 방향 보정이 불가능했다.
     public Transform CurrentTarget { get; private set; }
     public bool IsLockedOn => CurrentTarget != null;
+
+    // [추가] 마지막 공격 때 소프트 락온이 잡은 적.
+    public Transform SoftTarget { get; private set; }
+
+    // [추가] 공격 판정이 실제로 조준해야 할 대상.
+    // 하드 락온 중이면 고정 타겟, 아니면 방금 공격으로 잡힌 소프트 타겟.
+    public Transform AimTarget
+    {
+        get { return IsLockedOn ? CurrentTarget : SoftTarget; }
+    }
+
+    // [추가] PlayerController가 이동 방향 회전을 건너뛰어야 하는 구간인지.
+    // 하드 락온 중이거나, 소프트 락온이 캐릭터를 돌리고 있는 짧은 순간에는
+    // 회전 주체를 이쪽으로 넘겨야 서로 덮어쓰지 않는다.
+    public bool SuppressMovementRotation
+    {
+        get { return IsLockedOn || softTurnRoutine != null; }
+    }
+
+    private Coroutine softTurnRoutine = null;
+    private Coroutine softCameraRoutine = null;
 
     // --- 최적화 ---
     // OverlapSphere는 호출할 때마다 새 배열을 할당해 GC를 유발한다.
@@ -106,7 +156,7 @@ public class LockOnSystem : MonoBehaviour
         // 타겟이 죽었거나(SetActive(false)) 사라졌는지 매 프레임 확인.
         // Enemy는 파괴가 아니라 비활성화되므로 null 검사만으로는 절대 걸러지지 않는다.
         // 이걸 안 하면 보이지도 않는 시체를 계속 바라보며 카메라가 고정된다.
-        if (!IsTargetValid(CurrentTarget))
+        if (!IsTargetValid(CurrentTarget, lockOnRadiusSqr))
         {
             SwitchToNextTarget();
             if (!IsLockedOn)
@@ -129,10 +179,175 @@ public class LockOnSystem : MonoBehaviour
         UpdateMarker();
     }
 
+    // --- 소프트 락온 (명조식 반자동 조준) --------------------------------------
+
+    // 공격 입력이 들어온 순간 Player.cs가 호출한다.
+    // 하드 락온과 달리 "그 순간에만" 개입하고 곧바로 손을 뗀다.
+    // 그래서 평소 이동/시점 조작과 경쟁하는 구간이 사실상 없다.
+    public void OnAttackInput()
+    {
+        // 하드 락온 중이면 이미 타겟이 고정돼 있으므로 건드릴 필요가 없다.
+        if (!softLockEnabled || IsLockedOn)
+        {
+            return;
+        }
+
+        Transform target = FindSoftTarget();
+        SoftTarget = target;
+
+        if (target == null)
+        {
+            return;
+        }
+
+        if (softTurnRoutine != null)
+        {
+            StopCoroutine(softTurnRoutine);
+        }
+        softTurnRoutine = StartCoroutine(SoftTurnRoutine(target));
+
+        if (rotateCameraOnAttack && freeLookScript != null)
+        {
+            if (softCameraRoutine != null)
+            {
+                StopCoroutine(softCameraRoutine);
+            }
+            softCameraRoutine = StartCoroutine(SoftCameraTurnRoutine(target));
+        }
+    }
+
+    // 선정 방식에 따라 최적의 적을 하나 고른다.
+    private Transform FindSoftTarget()
+    {
+        if (CollectCandidates(softLockRadius) == 0)
+        {
+            return null;
+        }
+
+        Transform best = null;
+        float bestScore = float.MaxValue;
+        Vector3 origin = selfTransform.position;
+
+        // 선정 기준이 될 방향. 거리 우선일 땐 쓰지 않는다.
+        Vector3 reference = Vector3.zero;
+        if (targetPriority == TargetPriority.CameraDirection)
+        {
+            reference = mainCam.transform.forward;
+        }
+        else if (targetPriority == TargetPriority.MoveDirection)
+        {
+            // PlayerController가 이동 방향으로 캐릭터를 돌려두므로
+            // 캐릭터 정면이 곧 이동 방향이다. 별도 결합 없이 재사용한다.
+            reference = selfTransform.forward;
+        }
+        reference.y = 0f;
+        reference.Normalize();
+
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            Vector3 toTarget = candidates[i].position - origin;
+            float score;
+
+            if (targetPriority == TargetPriority.Distance)
+            {
+                score = toTarget.sqrMagnitude;
+            }
+            else
+            {
+                Vector3 flat = new Vector3(toTarget.x, 0f, toTarget.z);
+                if (flat.sqrMagnitude < 0.0001f)
+                {
+                    score = 0f;
+                }
+                else
+                {
+                    // 기준 방향과의 각도가 작을수록 좋은 타겟.
+                    // Dot이 클수록 정면이므로 부호를 뒤집어 '작을수록 좋음'으로 맞춘다.
+                    score = -Vector3.Dot(reference, flat.normalized);
+                }
+            }
+
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = candidates[i];
+            }
+        }
+
+        return best;
+    }
+
+    // 정해진 시간 동안만 캐릭터를 타겟 쪽으로 돌린다.
+    // 매 프레임 목표 각도를 다시 계산하므로 적이 움직여도 따라간다.
+    private IEnumerator SoftTurnRoutine(Transform target)
+    {
+        float elapsed = 0f;
+        Quaternion startRotation = selfTransform.rotation;
+
+        while (elapsed < softTurnDuration)
+        {
+            if (target == null || !target.gameObject.activeInHierarchy)
+            {
+                break;
+            }
+
+            elapsed += Time.deltaTime;
+
+            Vector3 direction = target.position - selfTransform.position;
+            direction.y = 0f;
+
+            if (direction.sqrMagnitude > 0.0001f)
+            {
+                Quaternion desired = Quaternion.LookRotation(direction);
+                selfTransform.rotation = Quaternion.Slerp(
+                    startRotation, desired, elapsed / softTurnDuration);
+            }
+
+            yield return null;
+        }
+
+        softTurnRoutine = null;
+    }
+
+    // 명조의 '전투 카메라 수정'에 해당.
+    // cameraTarget을 직접 돌리면 PlayerLook이 다음 프레임에 덮어써버리므로,
+    // PlayerLook이 들고 있는 yaw 값 자체를 밀어 넣는다. 그래야 주체가 하나로 유지된다.
+    private IEnumerator SoftCameraTurnRoutine(Transform target)
+    {
+        float elapsed = 0f;
+        float startYaw = freeLookScript.Yaw;
+
+        while (elapsed < softCameraTurnDuration)
+        {
+            if (target == null || !target.gameObject.activeInHierarchy || IsLockedOn)
+            {
+                break;
+            }
+
+            elapsed += Time.deltaTime;
+
+            Vector3 direction = target.position - selfTransform.position;
+            direction.y = 0f;
+
+            if (direction.sqrMagnitude > 0.0001f)
+            {
+                float desiredYaw = Quaternion.LookRotation(direction).eulerAngles.y;
+
+                // LerpAngle은 359도->1도 같은 경계를 알아서 짧은 쪽으로 돌려준다.
+                freeLookScript.Yaw = Mathf.LerpAngle(
+                    startYaw, desiredYaw, elapsed / softCameraTurnDuration);
+            }
+
+            yield return null;
+        }
+
+        softCameraRoutine = null;
+    }
+
     // --- 타겟 유효성 ---------------------------------------------------------
 
     // 살아있고, 사거리 안이고, 시야가 가리지 않은 타겟만 유효하다.
-    private bool IsTargetValid(Transform target)
+    private bool IsTargetValid(Transform target, float radiusSqr)
     {
         if (target == null || !target.gameObject.activeInHierarchy)
         {
@@ -142,7 +357,7 @@ public class LockOnSystem : MonoBehaviour
         Vector3 toTarget = target.position - selfTransform.position;
 
         // sqrMagnitude는 제곱근 계산을 건너뛴다. 비교만 할 거라면 항상 이쪽이 빠르다.
-        if (toTarget.sqrMagnitude > lockOnRadiusSqr)
+        if (toTarget.sqrMagnitude > radiusSqr)
         {
             return false;
         }
@@ -167,17 +382,20 @@ public class LockOnSystem : MonoBehaviour
     // --- 타겟 탐색 -----------------------------------------------------------
 
     // 유효한 적들을 candidates에 채운다. 반환값은 개수.
-    private int CollectCandidates()
+    // [변경] 반경을 인자로 받는다. 하드 락온(넓게)과 소프트 락온(좁게)이 다른 범위를 쓰기 때문.
+    private int CollectCandidates(float radius)
     {
         candidates.Clear();
 
         int count = Physics.OverlapSphereNonAlloc(
-            selfTransform.position, lockOnRadius, detectBuffer, enemyLayer);
+            selfTransform.position, radius, detectBuffer, enemyLayer);
+
+        float radiusSqr = radius * radius;
 
         for (int i = 0; i < count; i++)
         {
             Transform candidate = detectBuffer[i].transform;
-            if (IsTargetValid(candidate))
+            if (IsTargetValid(candidate, radiusSqr))
             {
                 candidates.Add(candidate);
             }
@@ -188,7 +406,7 @@ public class LockOnSystem : MonoBehaviour
 
     private void AcquireNearestTarget()
     {
-        if (CollectCandidates() == 0)
+        if (CollectCandidates(lockOnRadius) == 0)
         {
             return;
         }
@@ -214,7 +432,7 @@ public class LockOnSystem : MonoBehaviour
     // 마지막 적에서 누르면 처음으로 돌아온다(순환).
     private void SwitchToNextTarget()
     {
-        if (CollectCandidates() == 0)
+        if (CollectCandidates(lockOnRadius) == 0)
         {
             ReleaseLockOn();
             return;

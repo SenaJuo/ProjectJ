@@ -15,6 +15,9 @@ public class Player : MonoBehaviour
         // [추가] 펀치 타격 판정을 담당하는 컴포넌트.
         private PlayerAttack playerAttack = null;
 
+        // [추가] 공격 순간 근처 적으로 조준을 유도해주는 컴포넌트.
+        private LockOnSystem lockOnSystem = null;
+
         private void Awake()
         {
             playerAnimation = GetComponentInChildren<PlayerAnimation>();
@@ -26,6 +29,9 @@ public class Player : MonoBehaviour
             // 콤보 2타, 3타도 각 단계의 타격 시점마다 자동으로 한 번씩 호출된다.
             playerAttack = GetComponent<PlayerAttack>();
             playerAnimation.OnPunchHit += playerAttack.DoAttack;
+
+            // [추가] 명조식 소프트 락온(반자동 조준).
+            lockOnSystem = GetComponent<LockOnSystem>();
         }
     
         private void Update()
@@ -55,6 +61,13 @@ public class Player : MonoBehaviour
         {
             if (Input.GetMouseButtonDown(0))
             {
+                // [추가] 펀치 모션을 재생하기 '전에' 조준부터 잡는다.
+                // 그래야 주먹이 뻗어나가는 동안 캐릭터가 이미 적을 향해 돌아가 있다.
+                if (lockOnSystem != null)
+                {
+                    lockOnSystem.OnAttackInput();
+                }
+
                 playerAnimation.Punch();
             }
         }

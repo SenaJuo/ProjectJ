@@ -1803,7 +1803,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1111887918}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.15796444, y: 0.0011373925, z: -0.00018195213, w: 0.98744416}
+  m_LocalRotation: {x: 0.11772147, y: -0, z: -0, w: 0.9930467}
   m_LocalPosition: {x: 41.070004, y: 2.9850678, z: 4.2509108}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -2101,6 +2101,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LockOnSystem
   lockOnKey: 325
   switchTargetKey: 9
+  softLockEnabled: 1
+  softLockRadius: 6
+  targetPriority: 1
+  softTurnDuration: 0.12
+  rotateCameraOnAttack: 1
+  softCameraTurnDuration: 0.3
   lockOnRadius: 15
   enemyLayer:
     serializedVersion: 2

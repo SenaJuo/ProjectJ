@@ -95,14 +95,17 @@ namespace ProjectJ
             moveDirection = cameraTransform.TransformDirection(moveDirection);
             // moveDirection 값은 카메라 위치
 
-            // [변경] 락온 중이 아닐 때만 이동 방향으로 회전한다.
-            // 락온 중에 이걸 같이 돌리면 LockOnSystem(적 방향)과 서로 덮어쓰면서
-            // 방향키를 누를 때마다 카메라까지 휘청이는 되먹임이 생긴다.
+            // [변경] LockOnSystem이 캐릭터 회전을 쥐고 있는 동안엔 손을 뗀다.
+            // 해당 구간은 두 가지다.
+            //   1) 하드 락온 중 (계속 적을 바라봄)
+            //   2) 소프트 락온이 공격 순간 타겟 쪽으로 돌리는 짧은 순간
+            // 이때 같이 회전시키면 서로 덮어쓰면서 방향키를 누를 때마다
+            // 카메라까지 휘청이는 되먹임이 생긴다.
             //   이동 방향은 카메라 기준 -> 카메라는 CameraTarget 기준 -> CameraTarget은 Player 자식
             //   -> Player를 회전시키면 다시 이동 방향이 바뀜 (무한 루프)
-            bool lockedOn = lockOnSystem != null && lockOnSystem.IsLockedOn;
+            bool rotationSuppressed = lockOnSystem != null && lockOnSystem.SuppressMovementRotation;
 
-            if (!lockedOn && inputMagnitude > 0.1f)
+            if (!rotationSuppressed && inputMagnitude > 0.1f)
             {
                 Vector3 facingDirection = new Vector3(moveDirection.x, 0f, moveDirection.z);
                 if (facingDirection.sqrMagnitude > 0.0001f)
