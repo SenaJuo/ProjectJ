@@ -57,8 +57,23 @@ namespace ProjectJ
         [Tooltip("회피 지속 시간. Animator의 Roll 상태 재생 시간과 맞춰야 자연스럽다.")]
         [SerializeField] private float dodgeDuration = 0.95f;
 
-        [Tooltip("회피 이동 속도")]
-        [SerializeField] private float dodgeSpeed = 9f;
+        [Tooltip("회피 최대 이동 속도")]
+        [SerializeField] private float dodgeSpeed = 6f;
+
+        // [추가] 회피 구간별 속도 배율.
+        // "Stand To Roll"은 서기 -> 웅크리기 -> 구르기 -> 일어서기 구조라
+        // 실제로 굴러서 나아가는 건 중간 일부다.
+        // 전 구간에 같은 속도를 주면 웅크리고 일어서는 동안 몸이 미끄러져서
+        // 구르는 게 아니라 떠서 날아가는 것처럼 보인다.
+        // 모션이 실제로 나아가는 구간에만 속도를 몰아준다.
+        [Tooltip("회피 진행도(가로)에 따른 속도 배율(세로). 모션이 나아가는 구간에만 속도를 준다.")]
+        [SerializeField]
+        private AnimationCurve dodgeSpeedCurve = new AnimationCurve(
+            new Keyframe(0f, 0.15f),   // 웅크리는 중 - 거의 안 움직임
+            new Keyframe(0.25f, 1f),   // 구르기 시작 - 최고 속도
+            new Keyframe(0.6f, 0.85f), // 구르는 중
+            new Keyframe(1f, 0f)       // 일어서는 중 - 정지
+        );
 
         [Tooltip("회피 후 다시 회피할 수 있게 되기까지의 시간")]
         [SerializeField] private float dodgeCooldown = 0.6f;
@@ -156,7 +171,12 @@ namespace ProjectJ
             // 회피 중에도 중력은 적용한다. 안 그러면 절벽에서 공중을 가로지른다.
             yVelocity = characterController.isGrounded ? -2f : yVelocity + gravity * Time.deltaTime;
 
-            Vector3 motion = dodgeDirection * dodgeSpeed;
+            // 진행도에 따라 속도를 조절한다.
+            // 1에서 0으로 가는 남은 시간을 0에서 1로 뒤집어 진행도로 쓴다.
+            float progress = 1f - Mathf.Clamp01((dodgeEndTime - Time.time) / dodgeDuration);
+            float speedScale = dodgeSpeedCurve.Evaluate(progress);
+
+            Vector3 motion = dodgeDirection * dodgeSpeed * speedScale;
             motion.y = yVelocity;
             characterController.Move(motion * Time.deltaTime);
 
