@@ -34,7 +34,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Roll
-  m_Speed: 2.4912283
+  m_Speed: 3.3809526
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []

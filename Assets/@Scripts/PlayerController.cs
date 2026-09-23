@@ -54,11 +54,17 @@ namespace ProjectJ
         private PlayerAnimation playerAnimation = null;
 
         [Header("회피 (마우스 우클릭)")]
+        // 0.95초는 회피치고 길었다. 그 시간이면 그냥 걷는 게 더 멀리 가서
+        // 구르기가 제자리걸음처럼 보였다. 짧고 빠른 도약으로 바꾼다.
+        // ※ 이 값을 바꾸면 Animator의 Roll 상태 speed도 같이 맞춰야 한다.
+        //   (클립 원본 2.37초 / dodgeDuration = 필요한 speed 배율)
         [Tooltip("회피 지속 시간. Animator의 Roll 상태 재생 시간과 맞춰야 자연스럽다.")]
-        [SerializeField] private float dodgeDuration = 0.95f;
+        [SerializeField] private float dodgeDuration = 0.7f;
 
+        // 회피는 게임에서 가장 빠른 이동이어야 한다.
+        // 걷기 5 / 달리기 10 이므로 최고 속도는 그보다 위여야 '도약'으로 읽힌다.
         [Tooltip("회피 최대 이동 속도")]
-        [SerializeField] private float dodgeSpeed = 6f;
+        [SerializeField] private float dodgeSpeed = 11f;
 
         // [추가] 회피 구간별 속도 배율.
         // "Stand To Roll"은 서기 -> 웅크리기 -> 구르기 -> 일어서기 구조라
@@ -69,9 +75,9 @@ namespace ProjectJ
         [Tooltip("회피 진행도(가로)에 따른 속도 배율(세로). 모션이 나아가는 구간에만 속도를 준다.")]
         [SerializeField]
         private AnimationCurve dodgeSpeedCurve = new AnimationCurve(
-            new Keyframe(0f, 0.15f),   // 웅크리는 중 - 거의 안 움직임
-            new Keyframe(0.25f, 1f),   // 구르기 시작 - 최고 속도
-            new Keyframe(0.6f, 0.85f), // 구르는 중
+            new Keyframe(0f, 0.35f),   // 시작 즉시 어느 정도 움직여야 반응이 빠르게 느껴진다
+            new Keyframe(0.15f, 1f),   // 곧바로 최고 속도 - 순간적인 도약
+            new Keyframe(0.5f, 0.9f),  // 구르는 중
             new Keyframe(1f, 0f)       // 일어서는 중 - 정지
         );
 
