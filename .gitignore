@@ -13,6 +13,11 @@
 /[Aa]ssets/AssetStoreTools*
 /[Aa]ssets/Plugins/Editor/JetBrains*
 
+# Unity Starter Assets (91MB, 이 프로젝트에서 사용하지 않음)
+# 필요하면 Package Manager에서 다시 임포트할 수 있다.
+/[Aa]ssets/Starter Assets/
+/[Aa]ssets/Starter Assets.meta
+
 # Visual Studio / Rider / VS Code
 .vs/
 .vscode/
