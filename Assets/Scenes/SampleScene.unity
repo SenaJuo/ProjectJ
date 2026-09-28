@@ -2040,7 +2040,7 @@ MonoBehaviour:
   moveSpeed: 5
   sprintSpeed: 10
   sprintAcceleration: 10
-  jumpSpeed: 5
+  jumpSpeed: 7.4
   rotationSpeed: 12
   gravity: -15
   yVelocity: 0
@@ -2283,6 +2283,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b72d53c736f790748b7c5f224c1be762, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectJ.PlayerAnimation
+  standingJumpStartOffset: 0.15
+  runningJumpStartOffset: 0.15
   moveLockDuration: 0.3
 --- !u!1 &1781592903
 GameObject:

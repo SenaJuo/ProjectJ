@@ -25,11 +25,17 @@ public class PlayerAnimation : MonoBehaviour
     //   Jumping 클립 진행도 0.30(0.57초)에서 손이 0.925 -> 1.593으로 치솟음
     //   물리 체공 시간은 0.67초라, 팔이 올라가자마자 착지하는 꼴이었다.
     // 그래서 준비 구간을 건너뛰고 도약 지점부터 재생한다.
-    [Tooltip("제자리 점프 클립에서 도약이 시작되는 지점(0~1). 준비 동작을 건너뛴다.")]
-    [SerializeField] private float standingJumpStartOffset = 0.28f;
+    // [변경] 0.28 -> 0.15.
+    // 0.28은 팔이 이미 올라간 자세라, 서 있다가 갑자기 그 포즈로 전환되면
+    // 손 높이가 0.983 -> 1.534로 0.1초 만에 튄다. 팔이 순간이동하는 것처럼 보였다.
+    // 오프셋별로 서 있는 자세와의 차이를 실측한 결과:
+    //   0.00=0.004  0.15=0.079  0.25=0.847  0.30=1.491
+    // 0.20을 넘으면 급격히 벌어지므로 0.15가 한계선이다.
+    [Tooltip("제자리 점프 클립에서 재생을 시작할 지점(0~1). 0.2를 넘으면 포즈가 튄다.")]
+    [SerializeField] private float standingJumpStartOffset = 0.15f;
 
-    [Tooltip("달리기 점프 클립에서 도약이 시작되는 지점(0~1).")]
-    [SerializeField] private float runningJumpStartOffset = 0.20f;
+    [Tooltip("달리기 점프 클립에서 재생을 시작할 지점(0~1).")]
+    [SerializeField] private float runningJumpStartOffset = 0.15f;
     private const float RollTransitionDuration = 0.05f;   // 회피는 즉각 반응해야 하므로 짧게
 
     private Animator animator = null;

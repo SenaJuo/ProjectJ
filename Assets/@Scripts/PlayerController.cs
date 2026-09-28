@@ -22,7 +22,14 @@ namespace ProjectJ
         // Shift를 누르고 있을 때 도달하는 최대 달리기 속도
         public float sprintAcceleration = 10f;
         // 걷기 속도에서 sprintSpeed까지 가속되는 속도(단위/초^2)
-        public float jumpSpeed = 5f;
+        // [변경] 5 -> 7.4
+        // 5는 캐릭터 키의 46%밖에 못 뛰는 낮은 점프였고, 체공이 0.67초뿐이라
+        // 1.9초짜리 점프 클립을 2배속 이상으로 욱여넣어야 했다.
+        // 7.4면 자기 키만큼(101%) 뛰고 체공이 0.99초라, 배속이 1.64로 내려가
+        // 원본 모션에 훨씬 가까워진다.
+        //   높이   = jumpSpeed^2 / (2 * gravity)
+        //   체공시간 = 2 * jumpSpeed / gravity
+        public float jumpSpeed = 7.4f;
         // 점프 속도
         public float rotationSpeed = 12f;
         // 이동 입력 방향으로 캐릭터가 회전하는 속도
