@@ -34,8 +34,8 @@ ModelImporter:
       name: Roll
       takeName: mixamo.com
       internalID: -203655887218126122
-      firstFrame: 0
-      lastFrame: 71
+      firstFrame: 7
+      lastFrame: 60
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

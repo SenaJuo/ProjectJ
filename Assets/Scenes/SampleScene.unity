@@ -2031,14 +2031,16 @@ MonoBehaviour:
   rotationSpeed: 12
   gravity: -15
   yVelocity: 0
-  dodgeDuration: 0.95
-  dodgeSpeed: 6
+  attackMoveSpeedMultiplier: 0.25
+  attackDecelRate: 30
+  dodgeDuration: 0.9
+  dodgeSpeed: 8.706968
   dodgeSpeedCurve:
     serializedVersion: 2
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0.15
+      value: 0.35
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -2046,7 +2048,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.25
+      time: 0.15
       value: 1
       inSlope: 0
       outSlope: 0
@@ -2055,8 +2057,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.6
-      value: 0.85
+      time: 0.5
+      value: 0.9
       inSlope: 0
       outSlope: 0
       tangentMode: 0
