@@ -9,23 +9,33 @@ public class PlayerAttack : MonoBehaviour
 
     [SerializeField] private float playerAttackDamage = 10f;
 
-    // 주먹이 닿는 범위. 조준 방향으로 attackRange만큼 앞에
-    // 반지름 attackRadius짜리 판정 구를 만든다.
-    [SerializeField] private float attackRange = 0.8f;
+    [Tooltip("주먹 판정구의 반지름")]
     [SerializeField] private float attackRadius = 0.7f;
 
-    // 판정 구의 높이(발밑 기준). 상체 높이에 맞춰야 적이 제대로 걸린다.
-    [SerializeField] private float attackHeight = 1.0f;
+    // 실측해보니 이 클립들은 주먹을 앞으로 거의 안 뻗는다.
+    // 타격 시점의 손 위치가 몸 앞 0.23~0.36, 옆으로 0.4~0.57 벌어진 지점이라
+    // 손 위치 그대로 판정하면 사거리가 0.8 유닛도 안 나온다.
+    // 손을 기준으로 조준 방향으로 조금 밀어내서 사거리를 확보한다.
+    [Tooltip("손 위치에서 조준 방향으로 판정구를 밀어내는 거리. 0이면 손 위치 그대로.")]
+    [SerializeField] private float handForwardOffset = 0.5f;
 
-    // [추가] 적만 검사하도록 레이어로 걸러낸다.
-    // 예전에는 주변 콜라이더를 전부 긁어온 뒤 태그로 걸렀는데,
-    // 지형/벽/플레이어까지 매번 배열에 담기므로 낭비였다.
+    [Tooltip("적만 검사하도록 거르는 레이어")]
     [SerializeField] private LayerMask enemyLayer;
 
-    private PlayerController playerController = null;
+    // [추가] 콤보 단계별로 어느 손을 쓰는지.
+    // 클립마다 어깨-손 거리를 실측해서 실제로 뻗는 팔을 확인한 결과다.
+    //   0 Punching       -> 왼손
+    //   1 Right Punching -> 오른손
+    //   2 Hook           -> 왼손
+    [Tooltip("콤보 단계별 사용 손. true면 오른손, false면 왼손.")]
+    [SerializeField] private bool[] useRightHand = { false, true, false };
 
-    // [추가] 락온 중이면 카메라가 아니라 타겟 방향으로 때려야 한다.
+    private PlayerController playerController = null;
     private LockOnSystem lockOnSystem = null;
+
+    // [추가] 판정구를 손 위치에 두기 위한 본 참조.
+    private Transform rightHand = null;
+    private Transform leftHand = null;
 
     // [최적화] OverlapSphere는 호출할 때마다 배열을 새로 할당한다.
     // 펀치는 콤보로 연달아 나가므로 NonAlloc + 재사용 버퍼로 GC를 없앤다.
@@ -34,20 +44,32 @@ public class PlayerAttack : MonoBehaviour
 
     private Transform selfTransform;
 
+    // 기즈모로 마지막 판정 위치를 보여주기 위해 기억해둔다.
+    private Vector3 lastHitCenter;
+
     private void Awake()
     {
         selfTransform = transform;
         playerController = GetComponent<PlayerController>();
         lockOnSystem = GetComponent<LockOnSystem>();
+
+        // [추가] 손 본은 Animator를 통해 가져온다.
+        // 이름(mixamorig:RightHand)으로 찾지 않는 이유는, 모델을 교체해도
+        // 휴머노이드 리그라면 그대로 동작하기 때문이다.
+        var animator = GetComponentInChildren<Animator>();
+        if (animator != null && animator.isHuman)
+        {
+            rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+        }
     }
 
     // 펀치 모션의 타격 시점에 PlayerAnimation.OnPunchHit을 통해 호출된다.
     // 콤보 1타/2타/3타마다 각각 한 번씩 호출되므로 별도 쿨타임이 필요 없다.
-    public void DoAttack()
+    public void DoAttack(int comboIndex)
     {
-        Vector3 center = selfTransform.position
-                       + Vector3.up * attackHeight
-                       + GetAimDirection() * attackRange;
+        Vector3 center = GetHitCenter(comboIndex);
+        lastHitCenter = center;
 
         int count = Physics.OverlapSphereNonAlloc(center, attackRadius, hitBuffer, enemyLayer);
 
@@ -61,12 +83,38 @@ public class PlayerAttack : MonoBehaviour
         }
     }
 
-    // 조준 방향 결정.
-    // [변경] AimTarget은 하드 락온 타겟이거나, 소프트 락온이 공격 순간 잡은 적이다.
-    // 둘 중 하나라도 있으면 그쪽으로 판정을 낸다.
-    //
-    // 회전이 Slerp로 따라가는 중이라 transform.forward를 쓰면
-    // 아직 적을 덜 바라본 각도로 판정이 나간다. 타겟 실제 위치를 직접 보는 편이 정확하다.
+    // [변경] 판정구 위치를 '몸 앞 고정 지점'에서 '실제 주먹 위치'로 옮겼다.
+    // 예전에는 캐릭터 앞쪽에 고정된 구를 만들어서, 모션이 어떻든 같은 자리에서 판정이 났다.
+    // 이제는 애니메이션이 주먹을 뻗은 그 위치에 판정이 생긴다.
+    private Vector3 GetHitCenter(int comboIndex)
+    {
+        Transform hand = GetAttackHand(comboIndex);
+
+        if (hand != null)
+        {
+            // 손 위치를 기준으로 하되, 조준 방향으로 조금 밀어 사거리를 확보한다.
+            return hand.position + GetAimDirection() * handForwardOffset;
+        }
+
+        // 손 본을 못 찾은 경우의 대비책 (휴머노이드가 아닌 모델 등).
+        // 예전 방식대로 조준 방향 앞쪽에 판정구를 만든다.
+        return selfTransform.position + Vector3.up * 1.0f + GetAimDirection() * 0.8f;
+    }
+
+    private Transform GetAttackHand(int comboIndex)
+    {
+        bool right = comboIndex >= 0 && comboIndex < useRightHand.Length
+            ? useRightHand[comboIndex]
+            : true;
+
+        Transform hand = right ? rightHand : leftHand;
+
+        // 한쪽 본이 없으면 반대쪽이라도 쓴다.
+        return hand != null ? hand : (right ? leftHand : rightHand);
+    }
+
+    // 조준 방향 결정 (손 본이 없을 때의 대비책에서만 사용).
+    // AimTarget은 하드 락온 타겟이거나, 소프트 락온이 공격 순간 잡은 적이다.
     private Vector3 GetAimDirection()
     {
         Transform aimTarget = lockOnSystem != null ? lockOnSystem.AimTarget : null;
@@ -87,20 +135,26 @@ public class PlayerAttack : MonoBehaviour
         return forward.normalized;
     }
 
-    // 씬 뷰에서 공격 판정 범위를 눈으로 확인하기 위한 기즈모.
-    // 게임 화면에는 안 보이고 에디터에서만 보인다.
+    // 씬 뷰에서 판정 위치를 눈으로 확인하기 위한 기즈모.
+    // 양손 위치와, 마지막으로 실제 판정이 일어난 지점을 함께 그린다.
     private void OnDrawGizmosSelected()
     {
-        if (playerController == null || playerController.cameraTransform == null)
+        if (rightHand != null)
         {
-            return;
+            Gizmos.color = new Color(1f, 0.3f, 0.3f, 0.5f);
+            Gizmos.DrawWireSphere(rightHand.position, attackRadius);
         }
 
-        Vector3 forward = playerController.cameraTransform.forward;
-        forward.y = 0f;
-        forward.Normalize();
+        if (leftHand != null)
+        {
+            Gizmos.color = new Color(0.3f, 0.6f, 1f, 0.5f);
+            Gizmos.DrawWireSphere(leftHand.position, attackRadius);
+        }
 
-        Gizmos.color = Color.red;
-        Gizmos.DrawWireSphere(transform.position + Vector3.up * attackHeight + forward * attackRange, attackRadius);
+        if (lastHitCenter != Vector3.zero)
+        {
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawWireSphere(lastHitCenter, attackRadius);
+        }
     }
 }

@@ -8,8 +8,13 @@ public class Enemy : MonoBehaviour
 {
     public Transform player;
     private NavMeshAgent agent = null;
-    private float chaseDistance = 15.0f;
-    private float stopChaseDistance = 2.0f;
+    [SerializeField] private float chaseDistance = 15.0f;
+
+    // [변경] 2.0 -> 1.2
+    // 플레이어의 실제 주먹 사거리를 실측해보니 약 1.4였다(최대 1.8).
+    // 적이 2.0에서 멈추면 플레이어 사거리 밖이라,
+    // 적은 때리는데 플레이어는 못 때리는 일방적인 상황이 된다.
+    [SerializeField] private float stopChaseDistance = 1.2f;
     private float enemyHp = 100f;
     private float maxHp = 100f;
 
@@ -17,11 +22,12 @@ public class Enemy : MonoBehaviour
 
     [SerializeField] private float chaseSpeed = 6.0f;
 
-    // [추가] 공격 사거리.
-    // stopChaseDistance(2.0)보다 약간 크게 잡아야 한다.
-    // 적은 2.0에서 멈춰 서는데 공격 사거리가 그보다 짧으면
+    // 공격 사거리. stopChaseDistance보다 약간 크게 잡아야 한다.
+    // 적이 멈추는 거리보다 공격 사거리가 짧으면
     // 멈춘 자리에서 영원히 공격이 닿지 않는 상태가 된다.
-    [SerializeField] private float attackDistance = 2.5f;
+    // [변경] 2.5 -> 1.6. 플레이어 주먹 사거리(실측 약 1.4~1.8)와 비슷하게 맞춰
+    // 서로 주고받을 수 있는 거리로 조정했다.
+    [SerializeField] private float attackDistance = 1.6f;
 
     private EnemyPatrol enemyPatrol = null;
 

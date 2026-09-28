@@ -19,10 +19,10 @@ public class PlayerAnimation : MonoBehaviour
     private int punchLayerIndex = -1;
     private float[] comboClipLengths;
 
-    // [추가] 펀치 모션이 실제로 "맞는 순간"에 호출되는 이벤트.
-    // Player.cs가 여기에 PlayerAttack.DoAttack을 연결해준다.
-    // 이렇게 하면 콤보 1타/2타/3타마다 각각 한 번씩만 타격 판정이 들어간다.
-    public System.Action OnPunchHit;
+    // 펀치 모션이 실제로 "맞는 순간"에 호출되는 이벤트.
+    // [변경] 콤보 단계(0=Punching, 1=Right Punching, 2=Hook)를 인자로 넘긴다.
+    // PlayerAttack이 어느 손에 판정구를 둘지 알아야 하기 때문.
+    public System.Action<int> OnPunchHit;
 
     // 펀치 콤보가 진행 중인지.
     public bool IsAttacking
@@ -46,10 +46,15 @@ public class PlayerAnimation : MonoBehaviour
     [Tooltip("공격 1타당 이동이 잠기는 시간(초). 0이면 잠금 없음.")]
     [SerializeField] private float moveLockDuration = 0.3f;
 
-    // [추가] 클립 길이 대비 타격 판정 시점(0~1).
-    // 예전에 Punching 클립을 프레임 단위로 샘플링했을 때 주먹이 가장 뻗은 지점이
-    // 대략 클립의 절반 부근이었다. 그 타이밍에 맞춰 0.45로 잡았다.
-    private const float HitTimingRatio = 0.45f;
+    // [변경] 타격 시점을 콤보별로 분리했다.
+    // 예전엔 전부 0.45를 썼는데, 클립마다 주먹이 가장 뻗는 시점이 다르다.
+    // 어깨-손 거리를 프레임 단위로 실측해서 최대가 되는 지점을 찾은 값이다.
+    //   Punching       (왼손)  0.55
+    //   Right Punching (오른손) 0.50
+    //   Hook           (왼손)  0.42
+    // 판정구를 손에 붙이면 이 타이밍이 어긋날 때
+    // 주먹이 덜 뻗은 위치에서 판정이 나가므로 정확도가 중요해진다.
+    private static readonly float[] HitTimingRatios = { 0.55f, 0.50f, 0.42f };
 
     private int comboStep = 0;
     private bool nextQueued = false;
@@ -132,12 +137,13 @@ public class PlayerAnimation : MonoBehaviour
             // [변경] 예전에는 클립 길이만큼 통째로 기다렸는데,
             // 이제 "타격 시점"에서 한 번 끊어서 OnPunchHit을 쏘고 나머지를 마저 기다린다.
             // 주먹을 내지르는 도중에 데미지가 들어가야 자연스럽기 때문.
-            float hitTime = length * HitTimingRatio;
+            int comboIndex = comboStep - 1;
+            float hitTime = length * HitTimingRatios[comboIndex];
             yield return new WaitForSeconds(hitTime);
 
             if (OnPunchHit != null)
             {
-                OnPunchHit();
+                OnPunchHit(comboIndex);
             }
 
             yield return new WaitForSeconds(length - hitTime);
