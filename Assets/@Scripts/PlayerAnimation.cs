@@ -13,6 +13,23 @@ public class PlayerAnimation : MonoBehaviour
     private const string RunningJumpState = "Jump";
     private const string StandingJumpState = "Jumping";
     private const float JumpTransitionDuration = 0.1f;
+
+    // [추가] 점프 클립의 '도약 순간'이 시작되는 지점(0~1).
+    //
+    // Mixamo 점프 클립은 [서기 -> 웅크리기 -> 도약 -> 체공 -> 착지] 순서인데,
+    // 게임에서는 스페이스를 누른 즉시 몸이 떠오른다.
+    // 클립을 0부터 재생하면 이미 공중에 뜬 채로 웅크리기 동작을 하고,
+    // 정작 팔을 올리는 도약 동작은 착지할 때쯤 나온다.
+    //
+    // 실측값 (어깨/손 높이를 프레임 단위로 추적):
+    //   Jumping 클립 진행도 0.30(0.57초)에서 손이 0.925 -> 1.593으로 치솟음
+    //   물리 체공 시간은 0.67초라, 팔이 올라가자마자 착지하는 꼴이었다.
+    // 그래서 준비 구간을 건너뛰고 도약 지점부터 재생한다.
+    [Tooltip("제자리 점프 클립에서 도약이 시작되는 지점(0~1). 준비 동작을 건너뛴다.")]
+    [SerializeField] private float standingJumpStartOffset = 0.28f;
+
+    [Tooltip("달리기 점프 클립에서 도약이 시작되는 지점(0~1).")]
+    [SerializeField] private float runningJumpStartOffset = 0.20f;
     private const float RollTransitionDuration = 0.05f;   // 회피는 즉각 반응해야 하므로 짧게
 
     private Animator animator = null;
@@ -244,7 +261,12 @@ public class PlayerAnimation : MonoBehaviour
 
         isJumping = true;
         string state = isRunning ? RunningJumpState : StandingJumpState;
-        animator.CrossFade(state, JumpTransitionDuration, BaseLayerIndex, 0f);
+
+        // [변경] 0f(클립 처음)가 아니라 도약 지점부터 재생한다.
+        // 준비 동작(웅크리기)은 이미 공중에 뜬 뒤라 의미가 없고,
+        // 오히려 팔 올리는 타이밍을 착지 시점까지 밀어버린다.
+        float startOffset = isRunning ? runningJumpStartOffset : standingJumpStartOffset;
+        animator.CrossFade(state, JumpTransitionDuration, BaseLayerIndex, startOffset);
     }
 
     public void Land()

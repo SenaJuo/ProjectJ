@@ -223,7 +223,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Jumping
-  m_Speed: 1
+  m_Speed: 2.052
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
@@ -382,7 +382,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Jump
-  m_Speed: 1
+  m_Speed: 1.1999999
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
