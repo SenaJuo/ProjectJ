@@ -32,16 +32,8 @@ namespace StarterAssets
         public AudioClip[] FootstepAudioClips;
         [Range(0, 1)] public float FootstepAudioVolume = 0.5f;
 
-        [Space(10)]
-        [Tooltip("The height the player can jump")]
-        public float JumpHeight = 1.2f;
-
         [Tooltip("The character uses its own gravity value. The engine default is -9.81f")]
         public float Gravity = -15.0f;
-
-        [Space(10)]
-        [Tooltip("Time required to pass before being able to jump again. Set to 0f to instantly jump again")]
-        public float JumpTimeout = 0.50f;
 
         [Tooltip("Time required to pass before entering the fall state. Useful for walking down stairs")]
         public float FallTimeout = 0.15f;
@@ -75,6 +67,15 @@ namespace StarterAssets
         [Tooltip("For locking the camera position on all axis")]
         public bool LockCameraPosition = false;
 
+        [Header("Dodge")]
+        public float dodgeCooldown = 1.0f;
+        public float dodgeDuration = 0.5f;
+        public float dodgeSpeed = 7f;
+
+        private float _lastDodgeTime = -999f;
+        private bool _isDodging;
+        private Vector3 _dodgeDir;
+
         // cinemachine
         private float _cinemachineTargetYaw;
         private float _cinemachineTargetPitch;
@@ -87,8 +88,26 @@ namespace StarterAssets
         private float _verticalVelocity;
         private float _terminalVelocity = 53.0f;
 
+        //Punch
+        [Header("Punch Combo")]
+        [Tooltip("연타 방지용 최소 입력 간격")]
+        public float comboInputCooldown = 0.25f;
+        [Tooltip("이 시간이 지나면 1타부터 다시 시작")]
+        public float comboResetTime = 0.9f;
+
+        // Handmove 쪽에 이미 있으면 중복 선언하지 마세요
+        private static readonly int IdleHash = Animator.StringToHash("New State");
+        private static readonly int PunchHash = Animator.StringToHash("Atk_P_2");
+        private static readonly int KickHash = Animator.StringToHash("Atk_K_2");
+        private const int PunchLayer = 1;
+
+        private static readonly string[] PunchTriggers = { "LeftPunch", "RightPunch" };
+        private int _comboStep;                    // 0 = 다음에 나갈 타
+        private float _lastPunchTime = -999f;      // ★ -maxComboTime 이 아니라 충분히 과거값
+
+
         // timeout deltatime
-        private float _jumpTimeoutDelta;
+
         private float _fallTimeoutDelta;
 
         // animation IDs
@@ -148,7 +167,6 @@ namespace StarterAssets
             AssignAnimationIDs();
 
             // reset our timeouts on start
-            _jumpTimeoutDelta = JumpTimeout;
             _fallTimeoutDelta = FallTimeout;
         }
 
@@ -158,14 +176,26 @@ namespace StarterAssets
 
             JumpAndGravity();
             GroundedCheck();
-            Move();
+            if (_isDodging) DodgeMove();   // ★ 회피 중엔 Move() 대신
+            else Move();
+            Handmove();
+            Dodge();
         }
 
         private void LateUpdate()
         {
             CameraRotation();
         }
-
+        void DodgeMove()
+        {
+            if (Time.time - _lastDodgeTime >= dodgeDuration)
+            {
+                _isDodging = false;
+                return;
+            }
+            _controller.Move(_dodgeDir * (dodgeSpeed * Time.deltaTime)
+                             + new Vector3(0f, _verticalVelocity, 0f) * Time.deltaTime);
+        }
         private void AssignAnimationIDs()
         {
             _animIDSpeed = Animator.StringToHash("Speed");
@@ -210,9 +240,22 @@ namespace StarterAssets
             CinemachineCameraTarget.transform.rotation = Quaternion.Euler(_cinemachineTargetPitch + CameraAngleOverride,
                 _cinemachineTargetYaw, 0.0f);
         }
+        private bool IsAttacking()
+        {
+            if (!_hasAnimator) return false;
 
+            if (_animator.IsInTransition(PunchLayer))
+            {
+                // 공격으로 들어가는 중이면 true, 대기(New State)로 빠지는 중이면 이미 끝난 것
+                int next = _animator.GetNextAnimatorStateInfo(PunchLayer).shortNameHash;
+                return next == PunchHash || next == KickHash;
+            }
+            int cur = _animator.GetCurrentAnimatorStateInfo(PunchLayer).shortNameHash;
+            return cur == PunchHash || cur == KickHash;
+        }
         private void Move()
         {
+            bool attacking = IsAttacking();
             // set target speed based on move speed, sprint speed and if sprint is pressed
             float targetSpeed = _input.sprint ? SprintSpeed : MoveSpeed;
 
@@ -221,6 +264,7 @@ namespace StarterAssets
             // note: Vector2's == operator uses approximation so is not floating point error prone, and is cheaper than magnitude
             // if there is no input, set the target speed to 0
             if (_input.move == Vector2.zero) targetSpeed = 0.0f;
+            if (_input.move == Vector2.zero || attacking) targetSpeed = 0.0f;
 
             // a reference to the players current horizontal velocity
             float currentHorizontalSpeed = new Vector3(_controller.velocity.x, 0.0f, _controller.velocity.z).magnitude;
@@ -244,7 +288,7 @@ namespace StarterAssets
             {
                 _speed = targetSpeed;
             }
-
+            if (attacking) _speed = 0f;
             _animationBlend = Mathf.Lerp(_animationBlend, targetSpeed, Time.deltaTime * SpeedChangeRate);
             if (_animationBlend < 0.01f) _animationBlend = 0f;
 
@@ -253,7 +297,7 @@ namespace StarterAssets
 
             // note: Vector2's != operator uses approximation so is not floating point error prone, and is cheaper than magnitude
             // if there is a move input rotate player when the player is moving
-            if (_input.move != Vector2.zero)
+            if (_input.move != Vector2.zero && !attacking)
             {
                 _targetRotation = Mathf.Atan2(inputDirection.x, inputDirection.z) * Mathf.Rad2Deg +
                                   _mainCamera.transform.eulerAngles.y;
@@ -299,29 +343,11 @@ namespace StarterAssets
                     _verticalVelocity = -2f;
                 }
 
-                // Jump
-                if (_input.jump && _jumpTimeoutDelta <= 0.0f)
-                {
-                    // the square root of H * -2 * G = how much velocity needed to reach desired height
-                    _verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
-
-                    // update animator if using character
-                    if (_hasAnimator)
-                    {
-                        _animator.SetBool(_animIDJump, true);
-                    }
-                }
-
-                // jump timeout
-                if (_jumpTimeoutDelta >= 0.0f)
-                {
-                    _jumpTimeoutDelta -= Time.deltaTime;
-                }
+  
             }
             else
             {
                 // reset the jump timeout timer
-                _jumpTimeoutDelta = JumpTimeout;
 
                 // fall timeout
                 if (_fallTimeoutDelta >= 0.0f)
@@ -336,9 +362,6 @@ namespace StarterAssets
                         _animator.SetBool(_animIDFreeFall, true);
                     }
                 }
-
-                // if we are not grounded, do not jump
-                _input.jump = false;
             }
 
             // apply gravity over time if under terminal (multiply by delta time twice to linearly speed up over time)
@@ -347,7 +370,47 @@ namespace StarterAssets
                 _verticalVelocity += Gravity * Time.deltaTime;
             }
         }
+        void Handmove()
+        {
+            if (_isDodging) return;
+            if (!_hasAnimator) return;
+            if (!Grounded) return;
+            if (!Input.GetKeyDown(KeyCode.Mouse0)) return;
 
+            float since = Time.time - _lastPunchTime;
+            if (since < comboInputCooldown) return;        // 너무 빠른 연타는 무시
+            if (since > comboResetTime) _comboStep = 0;    // 창이 닫혔으면 1타부터
+            if (_comboStep >= PunchTriggers.Length) _comboStep = 0;
+
+            // ★ 이전에 걸려 있던 트리거를 반드시 지운다 (유령 공격 방지)
+            for (int i = 0; i < PunchTriggers.Length; i++)
+                _animator.ResetTrigger(PunchTriggers[i]);
+
+            _animator.SetTrigger(PunchTriggers[_comboStep]);
+
+            _comboStep++;
+            _lastPunchTime = Time.time;
+        }
+   
+        void Dodge()
+        {
+            if (!_hasAnimator) return;
+            if (!Input.GetKeyDown(KeyCode.Mouse1)) return;
+            if (!Grounded) return;                                  // 공중 회피 차단
+            if (Time.time - _lastDodgeTime < dodgeCooldown) return; // 연타 차단
+            if (_isDodging) return;
+
+            _lastDodgeTime = Time.time;
+            _comboStep = 0;                     // 회피로 콤보 캔슬
+            _dodgeDir = transform.forward;      // 입력 방향으로 하려면 Move()의 방향 계산을 재사용
+            _isDodging = true;
+            _animator.ResetTrigger("LeftPunch");
+            _animator.ResetTrigger("RightPunch");
+            _animator.CrossFade("New State", 0.1f, PunchLayer);
+
+            _animator.ResetTrigger("Dodge");
+            _animator.SetTrigger("Dodge");
+        }
         private static float ClampAngle(float lfAngle, float lfMin, float lfMax)
         {
             if (lfAngle < -360f) lfAngle += 360f;

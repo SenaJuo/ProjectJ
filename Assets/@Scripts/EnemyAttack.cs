@@ -1,4 +1,5 @@
 using ProjectJ;
+using StarterAssets;
 using UnityEngine;
 
 public class EnemyAttack : MonoBehaviour
@@ -22,7 +23,7 @@ public class EnemyAttack : MonoBehaviour
 
     // [추가] Enemy.cs가 "사거리 안에 들어왔다"고 판단했을 때 호출해주는 진입점.
     // 쿨타임 관리는 이 안에서 하므로, 호출하는 쪽은 매 프레임 불러도 안전하다.
-    public void TryAttack(Player _target)
+    public void TryAttack(PlayerHp _target)
     {
         if (_target == null)
         {
