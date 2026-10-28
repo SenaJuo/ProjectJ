@@ -1146,7 +1146,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 2107129922}
-        m_TargetAssemblyTypeName: StartButton, Assembly-CSharp
+        m_TargetAssemblyTypeName: StartButton, Unity.StarterAssets
         m_MethodName: StartGame
         m_Mode: 1
         m_Arguments:

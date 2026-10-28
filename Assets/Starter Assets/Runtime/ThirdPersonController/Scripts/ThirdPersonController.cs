@@ -104,6 +104,7 @@ namespace StarterAssets
         private static readonly string[] PunchTriggers = { "LeftPunch", "RightPunch" };
         private int _comboStep;                    // 0 = 다음에 나갈 타
         private float _lastPunchTime = -999f;      // ★ -maxComboTime 이 아니라 충분히 과거값
+        private PlayerAttack _playerAttack;
 
 
         // timeout deltatime
@@ -144,6 +145,8 @@ namespace StarterAssets
 
         private void Awake()
         {
+            TryGetComponent(out _playerAttack);
+
             // get a reference to our main camera
             if (_mainCamera == null)
             {
@@ -153,6 +156,9 @@ namespace StarterAssets
 
         private void Start()
         {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+
             _cinemachineTargetYaw = CinemachineCameraTarget.transform.rotation.eulerAngles.y;
             
             _hasAnimator = TryGetComponent(out _animator);
@@ -387,6 +393,15 @@ namespace StarterAssets
                 _animator.ResetTrigger(PunchTriggers[i]);
 
             _animator.SetTrigger(PunchTriggers[_comboStep]);
+
+            if (_playerAttack != null)
+            {
+                _playerAttack.Attack();
+            }
+            else
+            {
+                Debug.LogWarning("플레이어 오브젝트에 PlayerAttack 컴포넌트가 없습니다.", this);
+            }
 
             _comboStep++;
             _lastPunchTime = Time.time;

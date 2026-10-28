@@ -64,9 +64,7 @@ public class Enemy : MonoBehaviour
         }
         else
         {
-            // [변경] 예전에는 매 프레임 Patrol()을 호출했지만,
-            // 이제 정찰은 코루틴이 스스로 루프를 돌리므로 "시작만" 시켜주면 된다.
-            // 이미 돌고 있으면 StartPatrol() 내부에서 무시한다.
+            
             enemyPatrol.StartPatrol();
         }
     }
@@ -84,28 +82,14 @@ public class Enemy : MonoBehaviour
             agent.SetDestination(player.position);
         }
 
-        // [추가] 거리 기반 공격 판정.
-        // 위에서 이미 계산해둔 거리 값을 그대로 재사용한다.
-        // 쿨타임 체크는 EnemyAttack.TryAttack() 안에서 하므로 매 프레임 호출해도 안전하다.
+        //거리 기반 공격 판정
         if (_distanceToPlayer <= attackDistance)
         {
             enemyAttack.TryAttack(playerHp);
         }
     }
 
-    public void EnemyTakeDamage(float _damage)
-    {
-        enemyHp -= _damage;
 
-        // [추가] 이 함수에는 로그가 하나도 없어서, 체력이 실제로 깎이고 있어도
-        // 콘솔에서 확인할 방법이 없었다. (로그가 Player 쪽에만 있었음)
-        Debug.Log(gameObject.name + " 체력 : " + enemyHp);
-
-        if (enemyHp <= 0)
-        {
-            gameObject.SetActive(false);
-        }
-    }
 
 
 
