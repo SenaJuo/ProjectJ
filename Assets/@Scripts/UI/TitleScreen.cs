@@ -35,6 +35,13 @@ public class TitleScreen : MonoBehaviour
     private Rect[] itemRects = new Rect[0];
     private Vector2 lastMouse;
 
+    // Hovering the logo slowly soaks it in blood red; leaving lets it fade back to cream.
+    private static readonly Color Blood = new Color(0.66f, 0.07f, 0.05f);
+    private const float SoakTime = 1.6f;
+    private const float DrainTime = 2.4f;
+    private Rect logoRect;
+    private float soak;
+
     private struct Mote { public Vector2 p, v; public float size, phase; }
     private readonly Mote[] motes = new Mote[40];
     private Texture2D grain, vignette, glow, dot;
@@ -85,6 +92,14 @@ public class TitleScreen : MonoBehaviour
             m.p.y = Mathf.Repeat(m.p.y, 1f);
             motes[i] = m;
         }
+
+        bool overLogo = false;
+        if (Mouse.current != null && t > LogoIn + 0.5f && !starting)
+        {
+            Vector2 pos = Mouse.current.position.ReadValue();
+            overLogo = logoRect.Contains(new Vector2(pos.x, Screen.height - pos.y));
+        }
+        soak = Mathf.MoveTowards(soak, overLogo ? 1f : 0f, dt / (overLogo ? SoakTime : DrainTime));
 
         if (starting)
         {
@@ -193,12 +208,26 @@ public class TitleScreen : MonoBehaviour
         GUI.color = Color.white;
 
         // Logo fades up, then the menu below it.
-        Rect logoRect = new Rect(W * 0.07f, H * 0.30f, W * 0.30f, 0f);
+        logoRect = new Rect(W * 0.07f, H * 0.30f, W * 0.30f, 0f);
         if (logo != null)
         {
             logoRect.height = logoRect.width * logo.height / logo.width;
             float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LogoIn, LogoIn + 1.6f, t)) * (1f - leaving);
-            GUI.color = new Color(1f, 1f, 1f, a);
+            float red = Mathf.SmoothStep(0f, 1f, soak);
+
+            // Once soaked, a faint red bleed breathes behind the lettering.
+            if (red > 0f)
+            {
+                float breath = 0.75f + 0.25f * Mathf.Sin(t * Mathf.PI * 2f / 3f);
+                GUI.color = new Color(Blood.r, Blood.g, Blood.b, 0.22f * red * breath * a);
+                Rect bleed = new Rect(logoRect.x - logoRect.width * 0.12f, logoRect.y - logoRect.height * 0.35f, logoRect.width * 1.24f, logoRect.height * 1.7f);
+                GUI.DrawTexture(bleed, glow);
+            }
+
+            // Cream and red versions crossfade; the cream texture tinted red reads as blood ink.
+            GUI.color = new Color(1f, 1f, 1f, a * (1f - red));
+            GUI.DrawTexture(logoRect, logo);
+            GUI.color = new Color(Blood.r, Blood.g, Blood.b, a * red);
             GUI.DrawTexture(logoRect, logo);
             GUI.color = Color.white;
         }
