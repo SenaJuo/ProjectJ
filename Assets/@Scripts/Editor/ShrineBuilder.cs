@@ -34,16 +34,17 @@ public static class ShrineBuilder
     private const float PlateauZ = Flight2Z + FlightRun;
     private const float PlateauY = FlightRise * 2f;
 
-    // Shrine: stone platform with a 3-bay gabled hall; the center front bay has collapsed.
-    private const float PlatformFrontZ = 58.5f;
+    // Temple: stone platform with a 5 x 3 bay dharma hall; the centre front bay has collapsed.
+    private const float PlatformFrontZ = 57.3f;
     private const float PlatformStepsZ = PlatformFrontZ - 4 * Tread;
     private const float FloorY = PlateauY + 1f;
-    private const float HallFrontZ = 60f;
-    private const float HallBackZ = 66f;
+    private const float HallFrontZ = 59f;
+    private const float HallBackZ = 68f;
     private const float HallCenterZ = (HallFrontZ + HallBackZ) * 0.5f;
-    private const float HallHalfWidth = 5f;
-    private const float PillarTopY = FloorY + 3f;
-    private const float PillarRadius = 0.17f;
+    private const float HallHalfWidth = 8f;
+    private const float BayWidth = HallHalfWidth * 2f / 5f;
+    private const float PillarTopY = FloorY + 3.8f;
+    private const float PillarRadius = 0.24f;
 
     private static Terrain villageTerrain;
     private static Terrain northTerrain;
@@ -79,12 +80,12 @@ public static class ShrineBuilder
 
         BuildStairs(root.transform, meshDir);
         BuildPlateau(root.transform, meshDir);
-        BuildShrine(root.transform, meshDir);
+        BuildTemple(root.transform, meshDir);
         BuildLanterns(root.transform, meshDir);
 
         GameObject boundary = new GameObject("NorthBoundary");
         boundary.transform.SetParent(root.transform, false);
-        boundary.transform.position = new Vector3(0f, 20f, 72.5f);
+        boundary.transform.position = new Vector3(0f, 20f, 75.5f);
         boundary.AddComponent<BoxCollider>().size = new Vector3(140f, 50f, 1f);
         ShrineDressing.MarkStatic(root.transform);
 
@@ -212,7 +213,7 @@ public static class ShrineBuilder
 
     private static float PlateauMask(float x, float z)
     {
-        return RectMask(x, z, -13f, 13f, PlateauZ - 0.5f, 71f, 7f);
+        return RectMask(x, z, -14f, 14f, PlateauZ - 0.5f, 74f, 7f);
     }
 
     private static float ShapeHeight(float x, float z, float h)
@@ -259,7 +260,7 @@ public static class ShrineBuilder
                 }
 
                 float mudMask = Mathf.Max(PlateauMask(wx, wz) * 0.55f, StairMask(wx, wz) * 0.8f);
-                float gravelMask = RectMask(wx, wz, -7.5f, 7.5f, PlateauZ, 70f, 3f);
+                float gravelMask = RectMask(wx, wz, -10.5f, 10.5f, PlateauZ, 71f, 3f);
                 Blend(w, mud, mudMask, 1f, gravel, 0f);
                 Blend(w, gravel, gravelMask, 0.7f, mud, 0.3f);
 
@@ -335,8 +336,6 @@ public static class ShrineBuilder
     {
         Transform group = Group(root, "Courtyard", new Vector3(0f, PlateauY, 60f));
         MeshBuilder path = new MeshBuilder(group.position, 1f);
-        MeshBuilder red = new MeshBuilder(group.position, 1f);
-        MeshBuilder gateStone = new MeshBuilder(group.position, 1f);
         System.Random rng = new System.Random(11);
 
         // Flagstone path from the stair head to the platform steps.
@@ -354,27 +353,22 @@ public static class ShrineBuilder
             z += depth;
         }
 
-        const float gateZ = 52.3f;
-        RedGate(red, gateStone, TRS(new Vector3(0f, GroundY(0f, gateZ), gateZ), Quaternion.Euler(0f, 0f, 2.5f)), true);
-
         Part(group, meshDir, "Courtyard_Path", path, Mat("M_Stone"), true);
-        Part(group, meshDir, "Courtyard_Gate_Red", red, Mat("M_FadedRed"), true);
-        Part(group, meshDir, "Courtyard_Gate_Stone", gateStone, Mat("M_Granite"), true);
 
-        // Old stone wall around the yard, with gaps and toppled sections.
+        // Old stone wall around the yard, with gaps and toppled sections; the gap in front is the way in.
         Transform walls = Group(group, "Wall", group.position);
-        PlaceWall(walls, new Vector3(-11f, 0f, 52.6f), new Vector3(-3.2f, 0f, 52.6f), rng);
-        PlaceWall(walls, new Vector3(3.2f, 0f, 52.6f), new Vector3(11f, 0f, 52.6f), rng);
-        PlaceWall(walls, new Vector3(-11f, 0f, 52.6f), new Vector3(-11f, 0f, 69.5f), rng);
-        PlaceWall(walls, new Vector3(11f, 0f, 52.6f), new Vector3(11f, 0f, 69.5f), rng);
-        PlaceWall(walls, new Vector3(-11f, 0f, 69.5f), new Vector3(11f, 0f, 69.5f), rng);
+        PlaceWall(walls, new Vector3(-12.5f, 0f, 52.6f), new Vector3(-3.2f, 0f, 52.6f), rng);
+        PlaceWall(walls, new Vector3(3.2f, 0f, 52.6f), new Vector3(12.5f, 0f, 52.6f), rng);
+        PlaceWall(walls, new Vector3(-12.5f, 0f, 52.6f), new Vector3(-12.5f, 0f, 72.6f), rng);
+        PlaceWall(walls, new Vector3(12.5f, 0f, 52.6f), new Vector3(12.5f, 0f, 72.6f), rng);
+        PlaceWall(walls, new Vector3(-12.5f, 0f, 72.6f), new Vector3(12.5f, 0f, 72.6f), rng);
 
         Transform trees = Group(group, "Trees", group.position);
         Vector2[] treeSpots =
         {
-            new Vector2(-8.5f, 55.5f), new Vector2(8.8f, 55f), new Vector2(-8.8f, 67.5f), new Vector2(9.2f, 67f),
+            new Vector2(-10.9f, 54.4f), new Vector2(11f, 54.2f), new Vector2(-11.2f, 71.2f), new Vector2(11.3f, 70.8f),
             new Vector2(-16f, 60f), new Vector2(17f, 63f), new Vector2(-15f, 47f), new Vector2(15.5f, 45.5f),
-            new Vector2(-5f, 71.5f), new Vector2(6.5f, 71.8f),
+            new Vector2(-5f, 74.6f), new Vector2(6.5f, 74.8f),
         };
         for (int i = 0; i < treeSpots.Length; i++)
         {
@@ -423,28 +417,39 @@ public static class ShrineBuilder
         }
     }
 
-    private static void BuildShrine(Transform root, string meshDir)
+    // A ruined Buddhist dharma hall: 5 bays by 3 on a stone platform under a hip-and-gable roof with
+    // upturned eaves. The front-right corner pillar has snapped so that corner of the roof sags, part of
+    // the front slope has caved in, a side wall has burst, and the centre doorway has collapsed.
+    private static void BuildTemple(Transform root, string meshDir)
     {
         Vector3 origin = new Vector3(0f, FloorY, HallCenterZ);
-        Transform group = Group(root, "Shrine", origin);
+        Transform group = Group(root, "Temple", origin);
         MeshBuilder stone = new MeshBuilder(origin, 1f);
         MeshBuilder steps = new MeshBuilder(origin, 1f);
         MeshBuilder pillars = new MeshBuilder(origin, 1f);
         MeshBuilder wood = new MeshBuilder(origin, 1f);
+        MeshBuilder paint = new MeshBuilder(origin, 1f);
         MeshBuilder paper = new MeshBuilder(origin, 1f);
         MeshBuilder plaster = new MeshBuilder(origin, 1f);
         MeshBuilder roofTiles = new MeshBuilder(origin, 1f);
         MeshBuilder roofWood = new MeshBuilder(origin, 1f);
         MeshBuilder debris = new MeshBuilder(origin, 1f);
-        MeshBuilder bone = new MeshBuilder(origin, 1f);
         System.Random rng = new System.Random(23);
+        Material dancheong = ShrineMaterial("M_Dancheong", "Universal Render Pipeline/Lit", m => m.SetColor("_BaseColor", new Color(0.2f, 0.34f, 0.3f)));
 
-        // Platform with coping stones and front steps.
-        stone.Box(T(0f, FloorY - 1.075f, HallCenterZ), new Vector3(13f, 1.85f, 9f));
-        stone.Box(T(0f, FloorY - 0.075f, HallCenterZ), new Vector3(13.3f, 0.15f, 9.3f));
+        // Stone platform with coping, front steps and a cracked-away front-right corner.
+        float platHalfW = HallHalfWidth + 1.6f, platBack = HallBackZ + 1.6f;
+        float platCz = (PlatformFrontZ + platBack) * 0.5f, platD = platBack - PlatformFrontZ;
+        stone.Box(T(0f, FloorY - 1.075f, platCz), new Vector3(platHalfW * 2f, 1.85f, platD));
+        stone.Box(T(0f, FloorY - 0.075f, platCz), new Vector3(platHalfW * 2f + 0.3f, 0.15f, platD + 0.3f));
+        for (int i = 0; i < 6; i++)
+        {
+            Vector3 p = new Vector3(platHalfW - 0.4f + Jitter(rng, 0.6f), PlateauY + 0.2f, PlatformFrontZ - 0.5f + Jitter(rng, 0.5f));
+            stone.JitterBox(TRS(p, Quaternion.Euler(R(rng, 0f, 40f), R(rng, 0f, 360f), R(rng, 0f, 40f))), new Vector3(0.6f, 0.4f, 0.5f), rng, 0.1f);
+        }
         for (int k = 1; k <= 4; k++)
         {
-            steps.Box(T(0f, PlateauY + k * Rise - 0.75f, PlatformStepsZ + (k - 0.5f) * Tread), new Vector3(3f, 1.5f, Tread + 0.01f));
+            steps.Box(T(0f, PlateauY + k * Rise - 0.75f, PlatformStepsZ + (k - 0.5f) * Tread), new Vector3(3.6f, 1.5f, Tread + 0.01f));
         }
         float angle = Mathf.Atan2(Rise, Tread) * Mathf.Rad2Deg;
         Quaternion slope = Quaternion.Euler(-angle, 0f, 0f);
@@ -452,181 +457,256 @@ public static class ShrineBuilder
         float stepsHyp = Mathf.Sqrt(1.2f * 1.2f + 1f);
         foreach (float side in new[] { -1f, 1f })
         {
-            stone.Box(TRS(stepsMid + new Vector3(side * 1.65f, 0f, 0f) - (slope * Vector3.up) * 0.15f, slope), new Vector3(0.3f, 0.9f, stepsHyp + 0.2f));
+            stone.Box(TRS(stepsMid + new Vector3(side * 1.95f, 0f, 0f) - (slope * Vector3.up) * 0.15f, slope), new Vector3(0.3f, 0.9f, stepsHyp + 0.2f));
         }
-        Ramp(group, "Ramp_PlatformSteps", stepsMid, slope, 3f, stepsHyp + 0.3f);
+        Ramp(group, "Ramp_PlatformSteps", stepsMid, slope, 3.6f, stepsHyp + 0.3f);
 
-        // Pillars on base stones. The right-hand pillar of the doorway has been knocked askew.
-        float[] xs = { -HallHalfWidth, -HallHalfWidth / 3f, HallHalfWidth / 3f, HallHalfWidth };
+        // Pillars on base stones. The doorway's right pillar leans; the front-right corner pillar has snapped.
+        float[] xs = new float[6];
+        for (int i = 0; i < 6; i++) xs[i] = -HallHalfWidth + i * BayWidth;
+        float[] zs = { HallFrontZ, HallFrontZ + 3f, HallFrontZ + 6f, HallBackZ };
         List<Vector3> pillarSpots = new List<Vector3>();
         foreach (float x in xs)
         {
             pillarSpots.Add(new Vector3(x, 0f, HallFrontZ));
             pillarSpots.Add(new Vector3(x, 0f, HallBackZ));
         }
-        pillarSpots.Add(new Vector3(-HallHalfWidth, 0f, HallCenterZ));
-        pillarSpots.Add(new Vector3(HallHalfWidth, 0f, HallCenterZ));
+        foreach (float side in new[] { -1f, 1f })
+        {
+            pillarSpots.Add(new Vector3(side * HallHalfWidth, 0f, zs[1]));
+            pillarSpots.Add(new Vector3(side * HallHalfWidth, 0f, zs[2]));
+        }
+        float pillarH = PillarTopY - FloorY - 0.2f;
         foreach (Vector3 p in pillarSpots)
         {
-            stone.Box(T(p.x, FloorY + 0.09f, p.z), new Vector3(0.55f, 0.18f, 0.55f));
-            bool leaning = Mathf.Approximately(p.x, xs[2]) && Mathf.Approximately(p.z, HallFrontZ);
-            Quaternion tilt = leaning ? Quaternion.Euler(-4f, 0f, -6f) : Quaternion.identity;
-            pillars.Cylinder(TRS(new Vector3(p.x, FloorY + 0.18f, p.z), tilt), PillarRadius, PillarTopY - FloorY - 0.18f, 12, true);
+            stone.Box(T(p.x, FloorY + 0.1f, p.z), new Vector3(0.75f, 0.2f, 0.75f));
+            bool corner = Mathf.Approximately(p.x, HallHalfWidth) && Mathf.Approximately(p.z, HallFrontZ);
+            bool leaning = Mathf.Approximately(p.x, xs[3]) && Mathf.Approximately(p.z, HallFrontZ);
+            if (corner)
+            {
+                // Snapped stump; the rest of the shaft lies across the porch.
+                pillars.Cylinder(TRS(new Vector3(p.x, FloorY + 0.2f, p.z), Quaternion.Euler(-3f, 0f, 5f)), PillarRadius, 1.05f, 16, true);
+                Vector3 a = new Vector3(8.5f, FloorY + PillarRadius, 58.3f), b = new Vector3(6.1f, FloorY + PillarRadius, 57.75f);
+                pillars.Cylinder(TRS(a, Quaternion.FromToRotation(Vector3.up, b - a)), PillarRadius, Vector3.Distance(a, b), 16, true);
+                continue;
+            }
+            Quaternion tilt = leaning ? Quaternion.Euler(-3f, 0f, -5f) : Quaternion.identity;
+            pillars.Cylinder(TRS(new Vector3(p.x, FloorY + 0.2f, p.z), tilt), PillarRadius, pillarH, 16, true);
         }
 
-        // Beams. The front beam over the doorway has dropped (added with the debris below).
-        float beamY = PillarTopY - 0.12f;
-        Vector3 beamSize = new Vector3(0.26f, 0.35f, 0.26f);
-        float sideSpan = HallHalfWidth + 0.3f - xs[2];
-        wood.Box(T(-(xs[2] + sideSpan * 0.5f), beamY, HallFrontZ), new Vector3(sideSpan, beamSize.y, beamSize.z));
-        wood.Box(T(xs[2] + sideSpan * 0.5f, beamY, HallFrontZ), new Vector3(sideSpan, beamSize.y, beamSize.z));
-        wood.Box(T(0f, beamY, HallBackZ), new Vector3(HallHalfWidth * 2f + 0.6f, beamSize.y, beamSize.z));
-        foreach (float side in new[] { -1f, 1f })
+        // Lintel (changbang) and plate (pyeongbang) beams round the top, painted; the right half of the front
+        // drops toward the broken corner, and the span over the doorway has fallen.
+        float beamY = PillarTopY - 0.2f;
+        float plateY = PillarTopY + 0.09f;
+        System.Action<Vector3, Vector3, float> beamRun = (a, b, drop) =>
         {
-            wood.Box(T(side * HallHalfWidth, beamY, HallCenterZ), new Vector3(beamSize.x, beamSize.y, HallBackZ - HallFrontZ + 0.6f));
+            Vector3 mid = (a + b) * 0.5f + Vector3.down * drop * 0.5f;
+            Vector3 dir = (b + Vector3.down * drop) - a;
+            Quaternion rot = Quaternion.LookRotation(dir);
+            paint.Box(TRS(mid, rot), new Vector3(0.3f, 0.4f, dir.magnitude));
+            wood.Box(TRS(mid + Vector3.up * 0.29f, rot), new Vector3(0.36f, 0.18f, dir.magnitude + 0.1f));
+        };
+        float edge = HallHalfWidth + 0.15f;
+        beamRun(new Vector3(-edge, beamY, HallFrontZ), new Vector3(xs[2], beamY, HallFrontZ), 0f);
+        beamRun(new Vector3(xs[3], beamY, HallFrontZ), new Vector3(edge, beamY, HallFrontZ), 0.6f);
+        beamRun(new Vector3(-edge, beamY, HallBackZ), new Vector3(edge, beamY, HallBackZ), 0f);
+        beamRun(new Vector3(-HallHalfWidth, beamY, HallFrontZ - 0.15f), new Vector3(-HallHalfWidth, beamY, HallBackZ + 0.15f), 0f);
+        beamRun(new Vector3(HallHalfWidth, beamY, HallBackZ + 0.15f), new Vector3(HallHalfWidth, beamY, HallFrontZ - 0.15f), 0.6f);
+
+        // Purlins along the wall line just under the eaves.
+        float purlinY = PillarTopY + 0.95f;
+        wood.Box(T(0f, purlinY, HallFrontZ), new Vector3(edge * 2f, 0.3f, 0.3f));
+        wood.Box(T(0f, purlinY, HallBackZ), new Vector3(edge * 2f, 0.3f, 0.3f));
+        wood.Box(T(-HallHalfWidth, purlinY, HallCenterZ), new Vector3(0.3f, 0.3f, HallBackZ - HallFrontZ + 0.3f));
+        wood.Box(T(HallHalfWidth, purlinY - 0.3f, HallCenterZ), new Vector3(0.3f, 0.3f, HallBackZ - HallFrontZ + 0.3f));
+
+        // Bracket sets (dapo): three per bay all round. The ones near the broken corner have fallen.
+        System.Action<Vector3, Vector3> bracket = (p, outward) =>
+        {
+            Quaternion rot = Quaternion.LookRotation(outward);
+            Matrix4x4 m = TRS(p, rot);
+            pillars.Box(m * T(0f, 0.11f, 0f), new Vector3(0.36f, 0.22f, 0.36f));
+            paint.Box(m * T(0f, 0.31f, 0.1f), new Vector3(0.22f, 0.18f, 0.9f));
+            paint.Box(m * T(0f, 0.49f, 0.25f), new Vector3(0.2f, 0.18f, 1.4f));
+            pillars.Box(m * T(0f, 0.65f, 0.55f), new Vector3(0.3f, 0.14f, 0.3f));
+        };
+        float plateTop = plateY + 0.09f;
+        for (int k = 0; k <= 15; k++)
+        {
+            float x = -HallHalfWidth + k * BayWidth / 3f;
+            if (x > 5.5f)
+            {
+                debris.Box(TRS(new Vector3(x - 1.2f + Jitter(rng, 0.4f), FloorY + 0.12f, 58.3f + Jitter(rng, 0.4f)), Quaternion.Euler(Jitter(rng, 30f), R(rng, 0f, 360f), Jitter(rng, 30f))),
+                    new Vector3(0.36f, 0.22f, 0.36f));
+            }
+            else
+            {
+                bracket(new Vector3(x, plateTop, HallFrontZ), Vector3.back);
+            }
+            bracket(new Vector3(x, plateTop, HallBackZ), Vector3.forward);
+        }
+        for (int k = 1; k < 9; k++)
+        {
+            float z = HallFrontZ + k * 1f;
+            bracket(new Vector3(-HallHalfWidth, plateTop, z), Vector3.left);
+            if (z > 61.5f) bracket(new Vector3(HallHalfWidth, plateTop - 0.25f, z), Vector3.right);
         }
 
-        // Side and back walls: plaster infill framed by sill, middle and top rails.
-        foreach (float side in new[] { -1f, 1f })
-        {
-            WallBay(plaster, wood, new Vector3(side * HallHalfWidth, 0f, HallFrontZ), new Vector3(side * HallHalfWidth, 0f, HallCenterZ));
-            WallBay(plaster, wood, new Vector3(side * HallHalfWidth, 0f, HallCenterZ), new Vector3(side * HallHalfWidth, 0f, HallBackZ));
-        }
+        // Side and back walls: plaster infill framed by rails; one bay of the left wall has burst open.
+        float wallTop = beamY - 0.2f;
         for (int i = 0; i < 3; i++)
         {
-            WallBay(plaster, wood, new Vector3(xs[i], 0f, HallBackZ), new Vector3(xs[i + 1], 0f, HallBackZ));
+            TempleWallBay(plaster, wood, new Vector3(-HallHalfWidth, 0f, zs[i]), new Vector3(-HallHalfWidth, 0f, zs[i + 1]), wallTop, i == 1, rng);
+            TempleWallBay(plaster, wood, new Vector3(HallHalfWidth, 0f, zs[i]), new Vector3(HallHalfWidth, 0f, zs[i + 1]), wallTop - (i == 0 ? 0.4f : 0f), false, rng);
+        }
+        for (int i = 0; i < 5; i++)
+        {
+            TempleWallBay(plaster, wood, new Vector3(xs[i], 0f, HallBackZ), new Vector3(xs[i + 1], 0f, HallBackZ), wallTop, false, rng);
         }
 
-        // Front side bays keep their lattice doors.
-        for (int bay = 0; bay < 3; bay += 2)
+        // Front bays: four lattice doors each under a transom; the centre bay has collapsed.
+        for (int bay = 0; bay < 5; bay++)
         {
+            if (bay == 2) continue;
             float x0 = xs[bay] + PillarRadius, x1 = xs[bay + 1] - PillarRadius;
             float len = x1 - x0, cx = (x0 + x1) * 0.5f;
-            wood.Box(T(cx, FloorY + 0.11f, HallFrontZ), new Vector3(len, 0.22f, 0.24f));
-            wood.Box(T(cx, FloorY + 2.35f, HallFrontZ), new Vector3(len, 0.1f, 0.2f));
-            plaster.Box(T(cx, FloorY + 2.55f, HallFrontZ), new Vector3(len, 0.3f, 0.14f));
-            float doorW = len * 0.5f;
-            for (int d = 0; d < 2; d++)
+            float top = bay == 4 ? wallTop - 0.4f : wallTop;
+            wood.Box(T(cx, FloorY + 0.125f, HallFrontZ), new Vector3(len, 0.25f, 0.26f));
+            wood.Box(T(cx, FloorY + 2.98f, HallFrontZ), new Vector3(len, 0.1f, 0.22f));
+            DoorPanel(wood, paper, T(cx, FloorY + 3.03f, HallFrontZ), len - 0.04f, Mathf.Max(0.3f, top - FloorY - 3.05f), R(rng, 0.5f, 1f));
+            float doorW = len / 4f;
+            for (int d = 0; d < 4; d++)
             {
-                bool askew = bay == 2 && d == 1;
-                Matrix4x4 m = TRS(new Vector3(x0 + doorW * (d + 0.5f), FloorY + 0.22f, HallFrontZ), askew ? Quaternion.Euler(0f, 8f, 3f) : Quaternion.identity);
-                DoorPanel(wood, paper, m, doorW - 0.01f, 2.08f);
+                if (bay == 4 && d == 2) continue;
+                bool askew = (bay == 4 && d == 3) || (bay == 3 && d == 1);
+                Matrix4x4 m = TRS(new Vector3(x0 + doorW * (d + 0.5f), FloorY + 0.25f, HallFrontZ),
+                    askew ? Quaternion.Euler(0f, R(rng, 8f, 20f), R(rng, 2f, 6f)) : Quaternion.identity);
+                DoorPanel(wood, paper, m, doorW - 0.02f, 2.7f, rng.NextDouble() < 0.35 ? R(rng, 0.3f, 0.8f) : 1f);
             }
         }
 
-        // ---- The collapsed entrance (center bay) ----
-        float cx0 = xs[1] + PillarRadius;
-        wood.Box(T(cx0 + 0.06f, FloorY + 1.15f, HallFrontZ), new Vector3(0.12f, 2.3f, 0.16f));
-        wood.Box(T(cx0 + 0.6f, FloorY + 0.11f, HallFrontZ), new Vector3(1.2f, 0.22f, 0.24f));
-        wood.Box(TRS(new Vector3(0.95f, FloorY + 0.07f, 59.05f), Quaternion.Euler(0f, 32f, 0f)), new Vector3(0.9f, 0.14f, 0.2f));
+        // ---- The collapsed entrance (centre bay) ----
+        float cx0 = xs[2] + PillarRadius;
+        wood.Box(T(cx0 + 0.07f, FloorY + 1.4f, HallFrontZ), new Vector3(0.14f, 2.8f, 0.18f));
+        wood.Box(T(cx0 + 0.55f, FloorY + 0.125f, HallFrontZ), new Vector3(1.1f, 0.25f, 0.26f));
+        wood.Box(TRS(new Vector3(1.0f, FloorY + 0.08f, 58.6f), Quaternion.Euler(0f, 32f, 0f)), new Vector3(1.0f, 0.16f, 0.22f));
+        // One door fell flat out over the porch, the other leans against the tilted pillar, and the lintel
+        // dropped across the opening, leaving a gap on the left to squeeze through.
+        DoorPanel(wood, paper, TRS(new Vector3(0.15f, FloorY + 0.04f, 60.8f), Quaternion.Euler(-90f, 6f, 0f)), 1.3f, 2.6f, 0.6f);
+        DoorPanel(wood, paper, TRS(new Vector3(1.0f, FloorY, 58.6f), Quaternion.Euler(16f, -62f, 5f)), 1.3f, 2.6f, 0.8f);
+        Vector3 lintelA = new Vector3(-2.1f, beamY, HallFrontZ);
+        Vector3 lintelB = new Vector3(1.75f, FloorY + 0.75f, 58.4f);
+        paint.Box(TRS((lintelA + lintelB) * 0.5f, Quaternion.LookRotation(lintelB - lintelA)), new Vector3(0.3f, 0.4f, Vector3.Distance(lintelA, lintelB) + 0.15f));
 
-        // One door fell flat across the threshold, the other leans against the tilted pillar,
-        // and the lintel dropped across the opening, leaving a gap on the left to squeeze through.
-        // The flat door must not overhang the platform edge or it becomes a ledge over the steps.
-        DoorPanel(wood, paper, TRS(new Vector3(0.1f, FloorY + 0.04f, 60.7f), Quaternion.Euler(-90f, 8f, 0f)), 1.45f, 2.05f);
-        DoorPanel(wood, paper, TRS(new Vector3(1.05f, FloorY, 59.25f), Quaternion.Euler(16f, -62f, 5f)), 1.45f, 2.05f);
-        Vector3 lintelA = new Vector3(-1.6f, beamY, HallFrontZ);
-        Vector3 lintelB = new Vector3(1.35f, FloorY + 0.6f, 59.45f);
-        wood.Box(TRS((lintelA + lintelB) * 0.5f, Quaternion.LookRotation(lintelB - lintelA)), new Vector3(0.26f, 0.35f, Vector3.Distance(lintelA, lintelB) + 0.15f));
-
-        // Fallen roof tiles and two broken roof sections.
-        for (int i = 0; i < 55; i++)
+        // Fallen tiles over the porch and below the broken corner, plus roof chunks.
+        for (int i = 0; i < 90; i++)
         {
-            float x = Jitter(rng, 2.8f);
-            float z = R(rng, 57f, 60f);
-            debris.Box(TRS(new Vector3(x, SurfaceY(x, z) + 0.03f, z), Quaternion.Euler(Jitter(rng, 12f), R(rng, 0f, 360f), Jitter(rng, 12f))),
+            float x = R(rng, -5f, 9.5f);
+            float z = x > 5.5f ? R(rng, 55f, 59f) : R(rng, 57.4f, 59f);
+            debris.Box(TRS(new Vector3(x, SurfaceY(x, z) + 0.03f, z), Quaternion.Euler(Jitter(rng, 14f), R(rng, 0f, 360f), Jitter(rng, 14f))),
                 new Vector3(0.28f, 0.045f, 0.33f));
         }
-        for (int i = 0; i < 16; i++)
-        {
-            Vector3 p = new Vector3(-2.3f + Jitter(rng, 0.45f), FloorY + 0.03f + i * 0.035f, 59.2f + Jitter(rng, 0.35f));
-            debris.Box(TRS(p, Quaternion.Euler(Jitter(rng, 20f), R(rng, 0f, 360f), Jitter(rng, 20f))), new Vector3(0.28f, 0.045f, 0.33f));
-        }
-        RoofChunk(debris, roofWood, TRS(new Vector3(-2.75f, FloorY + 0.45f, 59.3f), Quaternion.Euler(32f, 12f, -8f)));
-        RoofChunk(debris, roofWood, TRS(new Vector3(2.4f, PlateauY + 0.25f, 57.6f), Quaternion.Euler(-18f, -25f, 10f)));
+        RoofChunk(debris, roofWood, TRS(new Vector3(-2.9f, FloorY + 0.45f, 58.4f), Quaternion.Euler(32f, 12f, -8f)));
+        RoofChunk(debris, roofWood, TRS(new Vector3(8.9f, PlateauY + 0.3f, 56.2f), Quaternion.Euler(-24f, -25f, 12f)));
+        RoofChunk(debris, roofWood, TRS(new Vector3(7.4f, PlateauY + 0.25f, 55.4f), Quaternion.Euler(14f, 50f, -20f)));
 
-        // Roof, with the front eave sagging over the broken doorway.
-        BuildGableRoof(roofTiles, roofWood, plaster);
-        wood.Box(T(0f, PillarTopY + 0.1f, 63.25f), new Vector3(HallHalfWidth * 2f - 0.3f, 0.1f, 5.3f));
+        BuildTempleRoof(roofTiles, roofWood, plaster, debris, rng);
 
-        // Interior: floorboards and an ancestral altar with a memorial tablet.
-        wood.Box(T(0f, FloorY + 0.025f, HallCenterZ), new Vector3(HallHalfWidth * 2f - 0.4f, 0.05f, HallBackZ - HallFrontZ - 0.4f));
-        wood.Box(T(0f, FloorY + 0.85f, 65.3f), new Vector3(2.2f, 0.08f, 0.7f));
-        foreach (Vector2 leg in new[] { new Vector2(-1f, 65.05f), new Vector2(1f, 65.05f), new Vector2(-1f, 65.55f), new Vector2(1f, 65.55f) })
-        {
-            wood.Box(T(leg.x, FloorY + 0.43f, leg.y), new Vector3(0.08f, 0.8f, 0.08f));
-        }
-        bone.Box(T(0f, FloorY + 1.2f, 65.35f), new Vector3(0.22f, 0.62f, 0.06f));
-        bone.Box(T(0f, FloorY + 0.93f, 65.35f), new Vector3(0.36f, 0.08f, 0.16f));
+        // Inside: floorboards, a dim red glow, and the trigger that leads to the arena.
+        wood.Box(T(0f, FloorY + 0.025f, HallCenterZ), new Vector3(HallHalfWidth * 2f - 0.5f, 0.05f, HallBackZ - HallFrontZ - 0.5f));
 
-        Part(group, meshDir, "Shrine_Platform", stone, Mat("M_Granite"), true);
-        Part(group, meshDir, "Shrine_Steps", steps, Mat("M_Granite"), false);
-        Part(group, meshDir, "Shrine_Pillars", pillars, Mat("M_FadedRed"), true);
-        Part(group, meshDir, "Shrine_Wood", wood, Mat("M_DarkWood"), true);
-        Part(group, meshDir, "Shrine_Paper", paper, Mat("M_HanjiPaper"), true);
-        Part(group, meshDir, "Shrine_Plaster", plaster, Mat("M_Plaster"), true);
-        Part(group, meshDir, "Shrine_RoofTiles", roofTiles, Mat("M_Giwa"), false);
-        Part(group, meshDir, "Shrine_RoofWood", roofWood, Mat("M_DarkWood"), false);
-        Part(group, meshDir, "Shrine_FallenTiles", debris, Mat("M_Giwa"), false);
-        Part(group, meshDir, "Shrine_Tablet", bone, Mat("M_BoneWhite"), false);
+        Part(group, meshDir, "Temple_Platform", stone, Mat("M_Granite"), true);
+        Part(group, meshDir, "Temple_Steps", steps, Mat("M_Granite"), false);
+        Part(group, meshDir, "Temple_Pillars", pillars, Mat("M_FadedRed"), true);
+        Part(group, meshDir, "Temple_Wood", wood, Mat("M_DarkWood"), true);
+        Part(group, meshDir, "Temple_Dancheong", paint, dancheong, true);
+        Part(group, meshDir, "Temple_Paper", paper, Mat("M_HanjiPaper"), true);
+        Part(group, meshDir, "Temple_Plaster", plaster, Mat("M_Plaster"), true);
+        Part(group, meshDir, "Temple_RoofTiles", roofTiles, Mat("M_Giwa"), false);
+        Part(group, meshDir, "Temple_RoofWood", roofWood, Mat("M_DarkWood"), false);
+        Part(group, meshDir, "Temple_Debris", debris, Mat("M_Giwa"), false);
 
         // Props from the village kit.
         Transform props = Group(group, "Props", origin);
-        Instance(props, "SM_Geumjul", new Vector3(-0.25f, FloorY, 59.55f), new Vector3(0f, 0f, -12f), 0.85f);
-        Instance(props, "SM_Rubble", new Vector3(-3.6f, FloorY - 0.02f, 59f), new Vector3(0f, 40f, 0f), 0.4f);
-        Vector3[] talismans =
+        Instance(props, "SM_Geumjul", new Vector3(-0.25f, FloorY, 58.85f), new Vector3(0f, 0f, -10f), 0.85f);
+        Instance(props, "SM_Rubble", new Vector3(-3.8f, FloorY - 0.02f, 58.3f), new Vector3(0f, 40f, 0f), 0.4f);
+        Instance(props, "SM_Rubble", new Vector3(8.9f, PlateauY - 0.05f, 55.6f), new Vector3(0f, 200f, 0f), 0.65f);
+        Instance(props, "SM_Rubble", new Vector3(-HallHalfWidth - 1.2f, FloorY - 0.02f, 63.5f), new Vector3(0f, 110f, 0f), 0.45f);
+        foreach (float x in new[] { -HallHalfWidth, xs[1], xs[2], xs[3], xs[4] })
         {
-            new Vector3(-HallHalfWidth, 14.6f, HallFrontZ - 0.18f), new Vector3(xs[1], 14.7f, HallFrontZ - 0.18f), new Vector3(HallHalfWidth, 14.5f, HallFrontZ - 0.18f),
-            new Vector3(-3.9f, 14.3f, HallFrontZ - 0.05f), new Vector3(-2.7f, 14f, HallFrontZ - 0.05f), new Vector3(2.9f, 14.4f, HallFrontZ - 0.05f), new Vector3(4.1f, 14.1f, HallFrontZ - 0.05f),
-        };
-        foreach (Vector3 p in talismans)
-        {
-            Instance(props, "SM_Bujeok", p, new Vector3(0f, 0f, Jitter(rng, 8f)), 2.4f);
+            Instance(props, "SM_Bujeok", new Vector3(x, FloorY + R(rng, 1.5f, 1.9f), HallFrontZ - PillarRadius - 0.01f), new Vector3(0f, 0f, Jitter(rng, 8f)), 2.4f);
         }
-        Instance(props, "SM_Bujeok", new Vector3(0.05f, FloorY + 0.085f, 59.7f), new Vector3(90f, 20f, 0f), 2.4f);
-        Instance(props, "SM_Bujeok", new Vector3(-0.2f, FloorY + 0.085f, 59.15f), new Vector3(90f, -35f, 0f), 2.4f);
+        Instance(props, "SM_Bujeok", new Vector3(0.05f, FloorY + 0.085f, 58.6f), new Vector3(90f, 20f, 0f), 2.4f);
+        Instance(props, "SM_Bujeok", new Vector3(-0.3f, FloorY + 0.085f, 58.1f), new Vector3(90f, -35f, 0f), 2.4f);
 
-        // Dark interior with a faint red glow, and the trigger that leads to the arena.
-        AddLight(group, "Interior_RedGlow", new Vector3(0f, FloorY + 1.6f, 64.2f), new Color(1f, 0.12f, 0.06f), 3.5f, 6f, true, 0.35f);
+        AddLight(group, "Interior_RedGlow", new Vector3(0f, FloorY + 1.6f, 64.5f), new Color(1f, 0.12f, 0.06f), 4f, 8f, true, 0.35f);
 
         GameObject portal = new GameObject("ShrinePortal");
         portal.transform.SetParent(group, false);
-        portal.transform.position = new Vector3(0f, FloorY + 1.3f, 61.5f);
+        portal.transform.position = new Vector3(-0.3f, FloorY + 1.3f, 61.2f);
         BoxCollider trigger = portal.AddComponent<BoxCollider>();
         trigger.isTrigger = true;
-        trigger.size = new Vector3(3.2f, 2.6f, 1.8f);
+        trigger.size = new Vector3(2.6f, 2.6f, 1.6f);
         portal.AddComponent<ShrinePortal>();
     }
 
     private static float SurfaceY(float x, float z)
     {
-        if (z >= PlatformFrontZ - 0.15f) return FloorY;
-        if (z >= PlatformStepsZ && Mathf.Abs(x) < 1.5f) return PlateauY + Mathf.Min(4, Mathf.CeilToInt((z - PlatformStepsZ) / Tread)) * Rise;
+        float platHalfW = HallHalfWidth + 1.6f;
+        if (z >= PlatformFrontZ - 0.15f && Mathf.Abs(x) <= platHalfW) return FloorY;
+        if (z >= PlatformStepsZ && Mathf.Abs(x) < 1.8f) return PlateauY + Mathf.Min(4, Mathf.CeilToInt((z - PlatformStepsZ) / Tread)) * Rise;
         if (Mathf.Abs(x) < 1.2f) return PlateauY + 0.06f;
         return PlateauY;
     }
 
-    private static void WallBay(MeshBuilder plaster, MeshBuilder wood, Vector3 a, Vector3 b)
+    // Plaster bay between two pillars up to `top`, framed by sill, middle and top rails. A burst bay leaves a
+    // ragged hole in the middle with snapped lath strips across it.
+    private static void TempleWallBay(MeshBuilder plaster, MeshBuilder wood, Vector3 a, Vector3 b, float top, bool burst, System.Random rng)
     {
         Vector3 dir = (b - a).normalized;
         Vector3 p0 = a + dir * PillarRadius, p1 = b - dir * PillarRadius;
         float len = Vector3.Distance(p0, p1);
         Vector3 c = (p0 + p1) * 0.5f;
-        Quaternion rot = Quaternion.LookRotation(Vector3.Cross(dir, Vector3.up));
-        Matrix4x4 m = TRS(new Vector3(c.x, FloorY, c.z), rot);
-        plaster.Box(m * T(0f, 1.475f, 0f), new Vector3(len, 2.45f, 0.14f));
-        wood.Box(m * T(0f, 0.125f, 0f), new Vector3(len, 0.25f, 0.2f));
-        wood.Box(m * T(0f, 1.375f, 0f), new Vector3(len, 0.15f, 0.19f));
-        wood.Box(m * T(0f, 2.625f, 0f), new Vector3(len, 0.15f, 0.19f));
-        wood.Box(m * T(0f, 1.475f, 0f), new Vector3(0.1f, 2.45f, 0.19f));
+        Matrix4x4 m = TRS(new Vector3(c.x, FloorY, c.z), Quaternion.LookRotation(Vector3.Cross(dir, Vector3.up)));
+        float h = top - FloorY;
+        float y0 = 0.25f;
+        if (!burst)
+        {
+            plaster.Box(m * T(0f, (y0 + h) * 0.5f, 0f), new Vector3(len, h - y0, 0.16f));
+        }
+        else
+        {
+            float hx0 = -len * 0.28f, hx1 = len * 0.3f, hy0 = 0.6f, hy1 = h * 0.72f;
+            plaster.Box(m * T(0f, (y0 + hy0) * 0.5f, 0f), new Vector3(len, hy0 - y0, 0.16f));
+            plaster.Box(m * T(0f, (hy1 + h) * 0.5f, 0f), new Vector3(len, h - hy1, 0.16f));
+            plaster.Box(m * T((-len * 0.5f + hx0) * 0.5f, (hy0 + hy1) * 0.5f, 0f), new Vector3(hx0 + len * 0.5f, hy1 - hy0, 0.16f));
+            plaster.Box(m * T((len * 0.5f + hx1) * 0.5f, (hy0 + hy1) * 0.5f, 0f), new Vector3(len * 0.5f - hx1, hy1 - hy0, 0.16f));
+            for (int i = 0; i < 6; i++)
+            {
+                // Ragged chunks along the rim and snapped laths across the opening.
+                float t = i / 5f;
+                plaster.JitterBox(m * T(Mathf.Lerp(hx0, hx1, t), hy1 - 0.05f, 0f), new Vector3(0.45f, 0.3f, 0.16f), rng, 0.2f);
+                plaster.JitterBox(m * T(Mathf.Lerp(hx0, hx1, 1f - t), hy0 + 0.05f, 0f), new Vector3(0.4f, 0.25f, 0.16f), rng, 0.2f);
+                wood.Box(m * TRS(new Vector3(Jitter(rng, 0.3f), Mathf.Lerp(hy0, hy1, R(rng, 0.15f, 0.85f)), 0f), Quaternion.Euler(0f, 0f, Jitter(rng, 25f))),
+                    new Vector3((hx1 - hx0) * R(rng, 0.4f, 0.9f), 0.04f, 0.03f));
+            }
+        }
+        wood.Box(m * T(0f, y0 * 0.5f, 0f), new Vector3(len, y0, 0.22f));
+        wood.Box(m * T(0f, h * 0.5f, 0f), new Vector3(len, 0.15f, 0.2f));
+        wood.Box(m * T(0f, h - 0.08f, 0f), new Vector3(len, 0.16f, 0.2f));
     }
 
-    // Lattice door panel: x centered, y from 0 to h, paper in the z=0 plane.
-    private static void DoorPanel(MeshBuilder wood, MeshBuilder paper, Matrix4x4 m, float w, float h)
+    // Lattice door panel: x centered, y from 0 to h, paper in the z=0 plane. paperFill < 1 leaves the paper
+    // torn away from the top down.
+    private static void DoorPanel(MeshBuilder wood, MeshBuilder paper, Matrix4x4 m, float w, float h, float paperFill = 1f)
     {
         const float stile = 0.07f;
-        const float panelH = 0.34f;
-        paper.Box(m * T(0f, h * 0.5f, 0f), new Vector3(w - 0.06f, h - 0.06f, 0.02f));
+        float panelH = Mathf.Min(0.34f, h * 0.2f);
+        float paperH = (h - 0.06f) * Mathf.Clamp01(paperFill);
+        if (paperH > 0.01f)
+        {
+            paper.Box(m * T(0f, 0.03f + paperH * 0.5f, 0f), new Vector3(w - 0.06f, paperH, 0.02f));
+        }
         wood.Box(m * T(-w * 0.5f + stile * 0.5f, h * 0.5f, 0f), new Vector3(stile, h, 0.07f));
         wood.Box(m * T(w * 0.5f - stile * 0.5f, h * 0.5f, 0f), new Vector3(stile, h, 0.07f));
         wood.Box(m * T(0f, h - stile * 0.5f, 0f), new Vector3(w, stile, 0.07f));
@@ -634,6 +714,10 @@ public static class ShrineBuilder
         wood.Box(m * T(0f, panelH + 0.035f, 0f), new Vector3(w, 0.07f, 0.07f));
 
         float bottom = panelH + 0.07f, top = h - stile, inner = w - 2f * stile;
+        if (top - bottom < 0.05f)
+        {
+            return;
+        }
         int bars = Mathf.Max(3, Mathf.RoundToInt(inner / 0.085f));
         for (int i = 1; i < bars; i++)
         {
@@ -660,104 +744,171 @@ public static class ShrineBuilder
         return 0.6f * (2f * t - t * t) + 0.4f * t;
     }
 
-    private static void BuildGableRoof(MeshBuilder tiles, MeshBuilder under, MeshBuilder plaster)
+    // Hip-and-gable roof (paljak). The centre strip |x| < gable is a plain gable surface A(u); beyond it the
+    // hipped ends B(max(u, v)) sit lower, and the step between them at |x| = gable is the triangular gable
+    // wall. Both meet at the eave line, which lifts toward the corners. The front-right corner sags with
+    // its broken pillar, and a patch of the front slope has caved in.
+    private static void BuildTempleRoof(MeshBuilder tiles, MeshBuilder under, MeshBuilder plaster, MeshBuilder debris, System.Random rng)
     {
-        const float ridgeY = PillarTopY + 2.4f;
-        const float halfDepth = 4.3f;
-        const float drop = 2.5f;
-        const float halfLen = HallHalfWidth + 0.9f;
-        const float thick = 0.22f;
-        const int nx = 28, nt = 12;
+        const float Ex = HallHalfWidth + 1.9f;
+        const float Ez = (HallBackZ - HallFrontZ) * 0.5f + 1.9f;
+        const float gable = HallHalfWidth - 2.6f;
+        const float thick = 0.3f;
+        float eaveY = PillarTopY + 0.9f;
+        float ridgeY = PillarTopY + 4.4f;
+        float hipRidgeY = ridgeY - 1.7f;
         Vector3 down = Vector3.down * thick;
 
-        System.Func<float, float, int, float> roofY = (x, t, s) =>
+        System.Func<float, float, float> extra = (x, z) =>
         {
-            float y = ridgeY - drop * RoofProfile(t) + 0.28f * Mathf.Pow(Mathf.Abs(x) / halfLen, 4f) * t * t;
-            if (s < 0)
-            {
-                y -= 0.75f * Mathf.Exp(-(x * x) / (1.5f * 1.5f)) * t * t;
-            }
-            return y;
+            float xn = Mathf.Abs(x) / Ex, un = Mathf.Abs(z - HallCenterZ) / Ez;
+            float lift = 0.6f * Mathf.Pow(xn, 4f) * un * un + 0.6f * Mathf.Pow(un, 4f) * xn * xn;
+            float sag = 1.1f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((x - 2f) / (Ex - 2f))) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((HallCenterZ - z) / Ez));
+            return lift - sag;
+        };
+        System.Func<float, float, float> roofA = (x, z) =>
+            ridgeY - (ridgeY - eaveY) * RoofProfile(Mathf.Abs(z - HallCenterZ) / Ez) + extra(x, z);
+        System.Func<float, float, float> roofB = (x, z) =>
+        {
+            float u = Mathf.Abs(z - HallCenterZ) / Ez;
+            float v = Mathf.Clamp01((Mathf.Abs(x) - gable) / (Ex - gable));
+            return hipRidgeY - (hipRidgeY - eaveY) * RoofProfile(Mathf.Max(u, v)) + extra(x, z);
+        };
+        // Caved-in patch on the front slope, with a ragged edge.
+        System.Func<float, float, bool> hole = (x, z) =>
+        {
+            float dx = (x + 3.6f) / 1.7f, dz = (z - (HallCenterZ - 3.3f)) / 1.2f;
+            return dx * dx + dz * dz < 1f + 0.35f * (Mathf.PerlinNoise(x * 1.7f, z * 1.7f) - 0.5f);
         };
 
-        for (int s = -1; s <= 1; s += 2)
+        const int nz = 24;
+        float[][] segments =
         {
-            Vector3[,] top = new Vector3[nx + 1, nt + 1];
-            float[] arc = new float[nt + 1];
-            for (int j = 0; j <= nt; j++)
+            new[] { -Ex, -gable }, new[] { -gable, gable }, new[] { gable, Ex },
+        };
+        int[] segSteps = { 10, 22, 10 };
+        for (int s = 0; s < 3; s++)
+        {
+            System.Func<float, float, float> f = s == 1 ? roofA : roofB;
+            int nx = segSteps[s];
+            Vector3[,] top = new Vector3[nx + 1, nz + 1];
+            for (int i = 0; i <= nx; i++)
             {
-                float t = j / (float)nt;
-                for (int i = 0; i <= nx; i++)
+                float x = Mathf.Lerp(segments[s][0], segments[s][1], i / (float)nx);
+                for (int j = 0; j <= nz; j++)
                 {
-                    float x = Mathf.Lerp(-halfLen, halfLen, i / (float)nx);
-                    top[i, j] = new Vector3(x, roofY(x, t, s), HallCenterZ + s * halfDepth * t);
+                    float z = HallCenterZ - Ez + 2f * Ez * j / nz;
+                    top[i, j] = new Vector3(x, f(x, z), z);
                 }
-                if (j > 0) arc[j] = arc[j - 1] + Vector3.Distance(top[nx / 2, j], top[nx / 2, j - 1]);
             }
-
             for (int i = 0; i < nx; i++)
             {
-                for (int j = 0; j < nt; j++)
+                for (int j = 0; j < nz; j++)
                 {
-                    Vector2 a = new Vector2(top[i, j].x, arc[j]), b = new Vector2(top[i + 1, j].x, arc[j]);
-                    Vector2 c = new Vector2(top[i + 1, j].x, arc[j + 1]), d = new Vector2(top[i, j].x, arc[j + 1]);
-                    tiles.Quad(top[i, j], top[i + 1, j], top[i + 1, j + 1], top[i, j + 1], a, b, c, d, Vector3.up);
-                    under.Quad(top[i, j] + down, top[i + 1, j] + down, top[i + 1, j + 1] + down, top[i, j + 1] + down, a, b, c, d, Vector3.down);
-                }
-                Vector2 e0 = new Vector2(top[i, nt].x, 0f), e1 = new Vector2(top[i + 1, nt].x, 0f);
-                under.Quad(top[i, nt], top[i + 1, nt], top[i + 1, nt] + down, top[i, nt] + down,
-                    e0, e1, e1 + Vector2.down * thick, e0 + Vector2.down * thick, new Vector3(0f, 0f, s));
-            }
-
-            for (int j = 0; j < nt; j++)
-            {
-                foreach (int e in new[] { 0, nx })
-                {
-                    float sx = e == 0 ? -1f : 1f;
-                    Vector2 u0 = new Vector2(arc[j], 0f), u1 = new Vector2(arc[j + 1], 0f);
-                    under.Quad(top[e, j], top[e, j + 1], top[e, j + 1] + down, top[e, j] + down,
-                        u0, u1, u1 + Vector2.down * thick, u0 + Vector2.down * thick, new Vector3(sx, 0f, 0f));
-
-                    // Barge boards hanging below the gable edge, visible from both sides.
-                    Vector3 board = Vector3.down * 0.42f;
-                    foreach (float face in new[] { 1f, -1f })
+                    Vector3 c = (top[i, j] + top[i + 1, j + 1]) * 0.5f;
+                    bool open = s == 1 && hole(c.x, c.z);
+                    if (open)
                     {
-                        Vector3 o = new Vector3(sx * 0.03f * face, 0f, 0f);
-                        under.Quad(top[e, j] + o, top[e, j + 1] + o, top[e, j + 1] + o + board, top[e, j] + o + board,
-                            u0, u1, u1 + Vector2.down * 0.42f, u0 + Vector2.down * 0.42f, new Vector3(sx * face, 0f, 0f));
+                        continue;
+                    }
+                    Vector2 a = new Vector2(top[i, j].x, top[i, j].z), b = new Vector2(top[i + 1, j].x, top[i + 1, j].z);
+                    Vector2 cc = new Vector2(top[i + 1, j + 1].x, top[i + 1, j + 1].z), d = new Vector2(top[i, j + 1].x, top[i, j + 1].z);
+                    tiles.Quad(top[i, j], top[i + 1, j], top[i + 1, j + 1], top[i, j + 1], a, b, cc, d, Vector3.up);
+                    under.Quad(top[i, j] + down, top[i + 1, j] + down, top[i + 1, j + 1] + down, top[i, j + 1] + down, a, b, cc, d, Vector3.down);
+                    // Close the shell where it borders the hole.
+                    if (s == 1)
+                    {
+                        if (i > 0 && hole((top[i - 1, j].x + top[i, j + 1].x) * 0.5f, c.z)) Edge(under, top[i, j], top[i, j + 1], down, Vector3.left);
+                        if (i < nx - 1 && hole((top[i + 1, j].x + top[i + 2, j + 1].x) * 0.5f, c.z)) Edge(under, top[i + 1, j], top[i + 1, j + 1], down, Vector3.right);
+                        if (j > 0 && hole(c.x, (top[i, j - 1].z + top[i, j].z) * 0.5f)) Edge(under, top[i, j], top[i + 1, j], down, Vector3.back);
+                        if (j < nz - 1 && hole(c.x, (top[i, j + 1].z + top[i, j + 2].z) * 0.5f)) Edge(under, top[i, j + 1], top[i + 1, j + 1], down, Vector3.forward);
                     }
                 }
             }
+            // Fascia along the front and back eaves of this segment, and the outer side eave.
+            for (int i = 0; i < nx; i++)
+            {
+                Edge(under, top[i, 0], top[i + 1, 0], down, Vector3.back);
+                Edge(under, top[i, nz], top[i + 1, nz], down, Vector3.forward);
+            }
+            if (s != 1)
+            {
+                int e = s == 0 ? 0 : nx;
+                for (int j = 0; j < nz; j++) Edge(under, top[e, j], top[e, j + 1], down, s == 0 ? Vector3.left : Vector3.right);
+            }
+        }
 
-            // Gable infill between the side beam and the roof underside.
-            float tWall = (HallCenterZ - HallFrontZ) / halfDepth;
-            float yBottom = PillarTopY + 0.05f;
+        // Gable walls where the centre strip stands above the hipped ends.
+        for (int j = 0; j < nz; j++)
+        {
+            float z0 = HallCenterZ - Ez + 2f * Ez * j / nz, z1 = HallCenterZ - Ez + 2f * Ez * (j + 1) / nz;
             foreach (float sx in new[] { -1f, 1f })
             {
-                float x = sx * HallHalfWidth;
-                for (int j = 0; j < nt; j++)
+                float x = sx * (gable - 0.03f);
+                Vector3 a0 = new Vector3(x, roofB(sx * gable, z0) - thick, z0), a1 = new Vector3(x, roofB(sx * gable, z1) - thick, z1);
+                Vector3 b0 = new Vector3(x, roofA(sx * gable, z0), z0), b1 = new Vector3(x, roofA(sx * gable, z1), z1);
+                if (b0.y - a0.y < 0.02f && b1.y - a1.y < 0.02f) continue;
+                foreach (float face in new[] { 1f, -1f })
                 {
-                    float t0 = tWall * j / nt, t1 = tWall * (j + 1) / nt;
-                    float y0 = roofY(x, t0, s) - thick, y1 = roofY(x, t1, s) - thick;
-                    if (y0 <= yBottom || y1 <= yBottom) continue;
-                    float z0 = HallCenterZ + s * halfDepth * t0, z1 = HallCenterZ + s * halfDepth * t1;
-                    foreach (float face in new[] { 1f, -1f })
-                    {
-                        float fx = x + sx * 0.05f * face;
-                        plaster.Quad(new Vector3(fx, yBottom, z0), new Vector3(fx, y0, z0), new Vector3(fx, y1, z1), new Vector3(fx, yBottom, z1),
-                            new Vector2(z0, yBottom), new Vector2(z0, y0), new Vector2(z1, y1), new Vector2(z1, yBottom), new Vector3(sx * face, 0f, 0f));
-                    }
+                    plaster.Quad(a0, b0, b1, a1, new Vector2(z0, a0.y), new Vector2(z0, b0.y), new Vector2(z1, b1.y), new Vector2(z1, a1.y), new Vector3(sx * face, 0f, 0f));
                 }
             }
         }
 
-        // Ridge: tile stack over a lime-plaster band, with upturned ends.
-        tiles.Box(T(0f, ridgeY + 0.18f, HallCenterZ), new Vector3(halfLen * 2f + 0.3f, 0.42f, 0.5f));
-        plaster.Box(T(0f, ridgeY + 0.02f, HallCenterZ), new Vector3(halfLen * 2f + 0.2f, 0.18f, 0.62f));
+        // Ridges: main ridge with raised ends, hip ridges down to each corner, gable-edge ridges.
+        tiles.Box(T(0f, ridgeY + 0.22f, HallCenterZ), new Vector3(gable * 2f + 0.4f, 0.48f, 0.5f));
         foreach (float sx in new[] { -1f, 1f })
         {
-            tiles.Box(TRS(new Vector3(sx * (halfLen + 0.1f), ridgeY + 0.38f, HallCenterZ), Quaternion.Euler(0f, 0f, -sx * 18f)), new Vector3(0.45f, 0.5f, 0.55f));
+            tiles.Box(TRS(new Vector3(sx * (gable + 0.25f), ridgeY + 0.55f, HallCenterZ), Quaternion.Euler(0f, 0f, -sx * 22f)), new Vector3(0.5f, 0.75f, 0.55f));
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                RidgeAlong(tiles, t => new Vector3(sx * (gable + t * (Ex - gable)), roofB(sx * (gable + t * (Ex - gable)), HallCenterZ + sz * t * Ez), HallCenterZ + sz * t * Ez), 10, 0.32f);
+                RidgeAlong(tiles, t => new Vector3(sx * gable, roofA(sx * gable, HallCenterZ + sz * t * Ez * 0.55f), HallCenterZ + sz * t * Ez * 0.55f), 6, 0.28f);
+            }
         }
+
+        // Rafter ends under the eaves.
+        for (float x = -Ex + 0.45f; x < Ex - 0.4f; x += 0.42f)
+        {
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                float wallZ = sz < 0 ? HallFrontZ : HallBackZ;
+                float eaveZ = HallCenterZ + sz * (Ez - 0.15f);
+                RafterUnder(under, x, wallZ, eaveZ, Mathf.Abs(x) < gable ? roofA : roofB, thick);
+            }
+        }
+
+        // Snapped rafters across the caved-in patch, and tiles that slid down onto the porch.
+        for (int i = 0; i < 5; i++)
+        {
+            float x = -3.6f + Jitter(rng, 1.3f);
+            Vector3 a = new Vector3(x, roofA(x, HallCenterZ - 2f) - thick - 0.05f, HallCenterZ - 2f);
+            Vector3 b = new Vector3(x + Jitter(rng, 0.3f), roofA(x, HallCenterZ - 4.6f) - thick - R(rng, 0.1f, 0.9f), HallCenterZ - R(rng, 3.8f, 4.6f));
+            under.Box(TRS((a + b) * 0.5f, Quaternion.LookRotation(b - a)), new Vector3(0.12f, 0.12f, Vector3.Distance(a, b)));
+        }
+    }
+
+    private static void Edge(MeshBuilder mb, Vector3 a, Vector3 b, Vector3 down, Vector3 outward)
+    {
+        float l = Vector3.Distance(a, b);
+        mb.Quad(a, b, b + down, a + down, Vector2.zero, new Vector2(l, 0f), new Vector2(l, down.y), new Vector2(0f, down.y), outward);
+    }
+
+    private static void RidgeAlong(MeshBuilder mb, System.Func<float, Vector3> path, int segments, float size)
+    {
+        for (int i = 0; i < segments; i++)
+        {
+            Vector3 a = path(i / (float)segments), b = path((i + 1) / (float)segments);
+            mb.Box(TRS((a + b) * 0.5f + Vector3.up * size * 0.4f, Quaternion.LookRotation(b - a)), new Vector3(size, size * 0.9f, Vector3.Distance(a, b) + 0.05f));
+        }
+    }
+
+    // One round rafter from the wall line out to the eave, tucked under the roof boards.
+    private static void RafterUnder(MeshBuilder mb, float x, float wallZ, float eaveZ, System.Func<float, float, float> roof, float thick)
+    {
+        Vector3 a = new Vector3(x, roof(x, wallZ) - thick - 0.08f, wallZ);
+        Vector3 b = new Vector3(x, roof(x, eaveZ) - thick - 0.08f, eaveZ);
+        mb.Cylinder(TRS(a, Quaternion.FromToRotation(Vector3.up, b - a)), 0.07f, Vector3.Distance(a, b), 6, true);
     }
 
     private static void BuildLanterns(Transform root, string meshDir)
@@ -873,6 +1024,13 @@ public static class ShrineBuilder
                 case "MainCamera":
                 case "PlayerFollowCamera":
                     copy.transform.SetPositionAndRotation(new Vector3(0f, 2.4f, -17.5f), Quaternion.identity);
+                    Camera cam = copy.GetComponent<Camera>();
+                    if (cam != null)
+                    {
+                        // There is no sky indoors; the holes in the roof and wall look out onto this night colour.
+                        cam.clearFlags = CameraClearFlags.SolidColor;
+                        cam.backgroundColor = new Color(0.035f, 0.045f, 0.075f);
+                    }
                     break;
                 case "GroundMist":
                     copy.transform.position = new Vector3(0f, 0.4f, 0f);
@@ -963,10 +1121,29 @@ public static class ShrineBuilder
         MeshBuilder dais = new MeshBuilder(Vector3.zero, 1f);
         MeshBuilder daisSteps = new MeshBuilder(Vector3.zero, 1f);
         MeshBuilder ink = new MeshBuilder(Vector3.zero, 1f);
+        MeshBuilder sunken = new MeshBuilder(Vector3.zero, 1f);
+        MeshBuilder rubble = new MeshBuilder(Vector3.zero, 1f);
+        MeshBuilder void_ = new MeshBuilder(Vector3.zero, 1f);
         const float w = InHalfWidth, d = InHalfDepth;
+        System.Random rng = new System.Random(31);
 
-        // Board floor framed by a stone border.
-        floorWood.Box(T(0f, -0.15f, 0f), new Vector3(2f * w - 2f, 0.3f, 2f * d - 2f));
+        // Damage: a caved-in patch of floor, a burst bay in the left wall, and a hole in the ceiling.
+        Rect floorHole = Rect.MinMaxRect(-7.5f, 8f, -4.5f, 10.5f);
+        Rect wallHole = Rect.MinMaxRect(0.7f, 0.5f, 3.3f, 2.4f);
+        Rect ceilingHole = Rect.MinMaxRect(-6.5f, 1f, -2f, 6.5f);
+
+        // Board floor framed by a stone border, with one patch sunk 0.2 m (shallow enough to walk out of).
+        SlabAround(floorWood, Rect.MinMaxRect(-w + 1f, -d + 1f, w - 1f, d - 1f), floorHole, -0.15f, 0.3f);
+        sunken.Box(T(floorHole.center.x, -0.35f, floorHole.center.y), new Vector3(floorHole.width, 0.3f, floorHole.height));
+        for (int i = 0; i < 9; i++)
+        {
+            // Snapped boards tipping into the hole from its edges.
+            bool alongX = i % 2 == 0;
+            float x = alongX ? R(rng, floorHole.xMin, floorHole.xMax) : (i % 4 == 1 ? floorHole.xMin + 0.3f : floorHole.xMax - 0.3f);
+            float z = alongX ? (i % 4 == 0 ? floorHole.yMin + 0.35f : floorHole.yMax - 0.35f) : R(rng, floorHole.yMin, floorHole.yMax);
+            sunken.Box(TRS(new Vector3(x, -0.12f, z), Quaternion.Euler(alongX ? R(rng, -18f, 18f) : 0f, R(rng, -20f, 20f), alongX ? 0f : R(rng, -18f, 18f))),
+                new Vector3(alongX ? 0.18f : R(rng, 0.6f, 1.1f), 0.04f, alongX ? R(rng, 0.6f, 1.1f) : 0.18f));
+        }
         floorStone.Box(T(0f, -0.15f, -d + 0.5f), new Vector3(2f * w, 0.3f, 1f));
         floorStone.Box(T(0f, -0.15f, d - 0.5f), new Vector3(2f * w, 0.3f, 1f));
         floorStone.Box(T(-w + 0.5f, -0.15f, 0f), new Vector3(1f, 0.3f, 2f * d - 2f));
@@ -975,7 +1152,29 @@ public static class ShrineBuilder
         // Plaster walls up to the ceiling.
         walls.Box(T(0f, InCeilingY * 0.5f, d + 0.2f), new Vector3(2f * w + 0.8f, InCeilingY, 0.4f));
         walls.Box(T(0f, InCeilingY * 0.5f, -d - 0.2f), new Vector3(2f * w + 0.8f, InCeilingY, 0.4f));
-        walls.Box(T(-w - 0.2f, InCeilingY * 0.5f, 0f), new Vector3(0.4f, InCeilingY, 2f * d));
+        // Left wall in four pieces round the burst bay; darkness and snapped laths show through it.
+        foreach (Vector4 piece in new[]
+                 {
+                     new Vector4(-d, wallHole.xMin, 0f, InCeilingY), new Vector4(wallHole.xMax, d, 0f, InCeilingY),
+                     new Vector4(wallHole.xMin, wallHole.xMax, 0f, wallHole.yMin), new Vector4(wallHole.xMin, wallHole.xMax, wallHole.yMax, InCeilingY),
+                 })
+        {
+            walls.Box(T(-w - 0.2f, (piece.z + piece.w) * 0.5f, (piece.x + piece.y) * 0.5f), new Vector3(0.4f, piece.w - piece.z, piece.y - piece.x));
+        }
+        void_.Box(T(-w - 1.4f, wallHole.center.y, wallHole.center.x), new Vector3(0.1f, wallHole.height + 1f, wallHole.width + 1f));
+        for (int i = 0; i < 6; i++)
+        {
+            float t = i / 5f;
+            rubble.JitterBox(T(-w - 0.05f, wallHole.yMax - 0.05f, Mathf.Lerp(wallHole.xMin, wallHole.xMax, t)), new Vector3(0.3f, 0.35f, 0.45f), rng, 0.2f);
+            rubble.JitterBox(T(-w - 0.05f, Mathf.Lerp(wallHole.yMin, wallHole.yMax, t), i % 2 == 0 ? wallHole.xMin : wallHole.xMax), new Vector3(0.3f, 0.4f, 0.35f), rng, 0.2f);
+            timber.Box(TRS(new Vector3(-w - 0.25f, Mathf.Lerp(wallHole.yMin + 0.2f, wallHole.yMax - 0.2f, t), wallHole.center.x + Jitter(rng, 0.3f)), Quaternion.Euler(Jitter(rng, 25f), 0f, 0f)),
+                new Vector3(0.03f, 0.04f, wallHole.width * R(rng, 0.4f, 0.9f)));
+        }
+        for (int i = 0; i < 10; i++)
+        {
+            Vector3 p = new Vector3(-w + R(rng, 0.2f, 1.4f), 0.12f, R(rng, wallHole.xMin - 0.4f, wallHole.xMax + 0.4f));
+            rubble.JitterBox(TRS(p, Quaternion.Euler(R(rng, 0f, 360f), R(rng, 0f, 360f), R(rng, 0f, 360f))), Vector3.one * R(rng, 0.12f, 0.3f), rng, 0.2f);
+        }
         walls.Box(T(w + 0.2f, InCeilingY * 0.5f, 0f), new Vector3(0.4f, InCeilingY, 2f * d));
 
         // Timber frame on the inner faces: posts about every 4 m and four rails. Lattice windows in the
@@ -1037,19 +1236,22 @@ public static class ShrineBuilder
                 }
                 else
                 {
-                    DoorPanel(timber, paper, TRS(c + Vector3.up * 2.85f, rot), bay - 0.6f, 2f);
+                    DoorPanel(timber, paper, TRS(c + Vector3.up * 2.85f, rot), bay - 0.6f, 2f, rng.NextDouble() < 0.35 ? R(rng, 0.15f, 0.7f) : 1f);
                 }
             }
         }
 
-        // Two rows of red pillars on stone bases, with capitals.
+        // Two rows of red pillars on stone bases, with capitals. One has been shoved off true.
         foreach (float x in new[] { -InPillarX, InPillarX })
         {
             foreach (float z in InPillarZ)
             {
-                floorStone.Box(T(x, 0.15f, z), new Vector3(1f, 0.3f, 1f));
-                pillars.Cylinder(T(x, 0.3f, z), 0.35f, InBeamY - 0.3f, 16, false);
-                timber.Box(T(x, InBeamY + 0.175f, z), new Vector3(0.9f, 0.35f, 0.9f));
+                bool leaning = x > 0f && Mathf.Approximately(z, -7.5f);
+                Quaternion tilt = leaning ? Quaternion.Euler(2.5f, 0f, -3.5f) : Quaternion.identity;
+                floorStone.Box(TRS(new Vector3(x, 0.15f, z), leaning ? Quaternion.Euler(0f, 9f, 2f) : Quaternion.identity), new Vector3(1f, 0.3f, 1f));
+                pillars.Cylinder(TRS(new Vector3(x, 0.3f, z), tilt), 0.35f, InBeamY - 0.3f, 16, false);
+                Vector3 top = new Vector3(x, 0.3f, z) + tilt * Vector3.up * (InBeamY - 0.3f);
+                timber.Box(TRS(top + Vector3.up * 0.175f, tilt), new Vector3(0.9f, 0.35f, 0.9f));
             }
         }
 
@@ -1069,15 +1271,51 @@ public static class ShrineBuilder
             timber.Box(T(x, InBeamY + 0.6f, 0f), new Vector3(0.45f, 0.5f, 2f * d));
             paint.Box(T(x, InBeamY + 0.6f, 0f), new Vector3(0.47f, 0.16f, 2f * d - 0.02f));
         }
-        ceiling.Box(T(0f, InCeilingY + 0.05f, 0f), new Vector3(2f * w, 0.1f, 2f * d));
+        // Coffered ceiling with a broken-through patch: coffer ribs stop at the hole, boards dangle from its
+        // rim, a few rafters show against the night above, and moonlight falls through onto the floor.
+        SlabAround(ceiling, Rect.MinMaxRect(-w, -d, w, d), ceilingHole, InCeilingY + 0.05f, 0.1f);
         for (float z = -d; z <= d + 0.01f; z += 2f)
         {
-            timber.Box(T(0f, InCeilingY - 0.09f, z), new Vector3(2f * w, 0.18f, 0.12f));
+            bool crosses = z > ceilingHole.yMin && z < ceilingHole.yMax;
+            foreach (Vector2 span in crosses ? new[] { new Vector2(-w, ceilingHole.xMin), new Vector2(ceilingHole.xMax, w) } : new[] { new Vector2(-w, w) })
+            {
+                timber.Box(T((span.x + span.y) * 0.5f, InCeilingY - 0.09f, z), new Vector3(span.y - span.x, 0.18f, 0.12f));
+            }
         }
         for (float x = -w; x <= w + 0.01f; x += 2f)
         {
-            timber.Box(T(x, InCeilingY - 0.09f, 0f), new Vector3(0.12f, 0.18f, 2f * d));
+            bool crosses = x > ceilingHole.xMin && x < ceilingHole.xMax;
+            foreach (Vector2 span in crosses ? new[] { new Vector2(-d, ceilingHole.yMin), new Vector2(ceilingHole.yMax, d) } : new[] { new Vector2(-d, d) })
+            {
+                timber.Box(T(x, InCeilingY - 0.09f, (span.x + span.y) * 0.5f), new Vector3(0.12f, 0.18f, span.y - span.x));
+            }
         }
+        for (int i = 0; i < 7; i++)
+        {
+            bool alongX = i % 2 == 0;
+            float x = alongX ? R(rng, ceilingHole.xMin + 0.3f, ceilingHole.xMax - 0.3f) : (i % 4 == 1 ? ceilingHole.xMin + 0.15f : ceilingHole.xMax - 0.15f);
+            float z = alongX ? (i % 4 == 0 ? ceilingHole.yMin + 0.15f : ceilingHole.yMax - 0.15f) : R(rng, ceilingHole.yMin + 0.3f, ceilingHole.yMax - 0.3f);
+            float len = R(rng, 0.8f, 1.8f);
+            // Hinged at the rim, swinging down and in toward the middle of the hole.
+            Quaternion hang = Quaternion.Euler(alongX ? R(rng, 10f, 35f) * (i % 4 == 0 ? -1f : 1f) : 0f, 0f, alongX ? 0f : R(rng, 10f, 35f) * (i % 4 == 1 ? 1f : -1f));
+            ceiling.Box(TRS(new Vector3(x, InCeilingY, z), hang) * T(0f, -len * 0.5f, 0f), new Vector3(alongX ? 0.4f : 0.05f, len, alongX ? 0.05f : 0.4f));
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            float x = Mathf.Lerp(ceilingHole.xMin - 0.5f, ceilingHole.xMax + 0.5f, (i + 0.5f) / 3f);
+            Quaternion r = i == 1 ? Quaternion.Euler(-14f, 0f, 6f) : Quaternion.Euler(-22f, 0f, 0f);
+            timber.Box(TRS(new Vector3(x, InCeilingY + 1.2f, ceilingHole.center.y), r), new Vector3(0.18f, 0.18f, ceilingHole.height + 2f));
+        }
+        void_.Box(T(ceilingHole.center.x, InCeilingY + 2.6f, ceilingHole.center.y), new Vector3(ceilingHole.width + 3f, 0.1f, ceilingHole.height + 3f));
+        for (int i = 0; i < 26; i++)
+        {
+            // Splinters and plaster flakes on the floor below.
+            Vector3 p = new Vector3(R(rng, ceilingHole.xMin, ceilingHole.xMax), 0.02f, R(rng, ceilingHole.yMin, ceilingHole.yMax));
+            if (i % 3 == 0) rubble.JitterBox(TRS(p, Quaternion.Euler(0f, R(rng, 0f, 360f), 0f)), new Vector3(R(rng, 0.1f, 0.25f), 0.04f, R(rng, 0.1f, 0.25f)), rng, 0.2f);
+            else timber.Box(TRS(p, Quaternion.Euler(0f, R(rng, 0f, 360f), 0f)), new Vector3(0.05f, 0.03f, R(rng, 0.3f, 0.9f)));
+        }
+        Moonbeam(hall, new Vector3(ceilingHole.center.x, InCeilingY + 0.3f, ceilingHole.center.y), new Vector3(ceilingHole.center.x + 0.8f, 0f, ceilingHole.center.y - 1.2f),
+            Mathf.Min(ceilingHole.width, ceilingHole.height) * 0.42f);
 
         // Altar dais across the back, reached by two steps along its whole front.
         // Treads are deep enough that the three risers stay under the controller's 45 degree slope limit.
@@ -1133,6 +1371,46 @@ public static class ShrineBuilder
         Part(hall, meshDir, "Interior_Dais", dais, Mat("M_Granite"), true);
         Part(hall, meshDir, "Interior_DaisSteps", daisSteps, Mat("M_Granite"), false);
         Part(hall, meshDir, "Interior_InkCircle", ink, Mat("M_CinnabarInk"), false);
+        Part(hall, meshDir, "Interior_SunkenFloor", sunken, Mat("M_DarkWood"), true);
+        Part(hall, meshDir, "Interior_Rubble", rubble, Mat("M_Plaster"), false);
+        Part(hall, meshDir, "Interior_Void", void_, ShrineMaterial("M_HoleNight", "Universal Render Pipeline/Unlit", m => m.SetColor("_BaseColor", new Color(0.035f, 0.045f, 0.075f))), false);
+    }
+
+    // Horizontal slab covering `outer` except the `hole` (both in x/z), as up to four boxes.
+    private static void SlabAround(MeshBuilder mb, Rect outer, Rect hole, float y, float thickness)
+    {
+        Rect[] pieces =
+        {
+            Rect.MinMaxRect(outer.xMin, outer.yMin, hole.xMin, outer.yMax),
+            Rect.MinMaxRect(hole.xMax, outer.yMin, outer.xMax, outer.yMax),
+            Rect.MinMaxRect(hole.xMin, outer.yMin, hole.xMax, hole.yMin),
+            Rect.MinMaxRect(hole.xMin, hole.yMax, hole.xMax, outer.yMax),
+        };
+        foreach (Rect r in pieces)
+        {
+            if (r.width > 0.001f && r.height > 0.001f)
+            {
+                mb.Box(T(r.center.x, y, r.center.y), new Vector3(r.width, thickness, r.height));
+            }
+        }
+    }
+
+    // A shaft of cold moonlight: the village's light-cone mesh from `from` to the floor at `to`, plus a spot light.
+    private static void Moonbeam(Transform parent, Vector3 from, Vector3 to, float radius)
+    {
+        GameObject beam = new GameObject("Moonbeam");
+        beam.transform.SetParent(parent, false);
+        beam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
+        beam.transform.localScale = new Vector3(radius * 1.6f, radius * 1.6f, Vector3.Distance(from, to));
+        beam.AddComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/@Map/Village/Meshes/SM_LightCone.asset");
+        MeshRenderer r = beam.AddComponent<MeshRenderer>();
+        r.sharedMaterial = Mat("M_Shaft_Cold");
+        r.shadowCastingMode = ShadowCastingMode.Off;
+
+        Light spot = AddLight(parent, "Moonbeam_Light", from, new Color(0.6f, 0.7f, 0.95f), 7f, 12f, false, 0f);
+        spot.type = LightType.Spot;
+        spot.spotAngle = 40f;
+        spot.transform.rotation = Quaternion.LookRotation(to - from);
     }
 
     // Every placeholder is a PH_* pivot (on the floor, or at the hang point for hanging items) with a Temp child
@@ -1438,28 +1716,6 @@ public static class ShrineBuilder
     }
 
     // ------------------------------------------------------------------ shared pieces
-
-    // Hongsalmun: red spiked gate. Local x spans the opening, built on local y=0.
-    private static void RedGate(MeshBuilder red, MeshBuilder stone, Matrix4x4 m, bool damaged)
-    {
-        const float half = 2.4f, postH = 5.6f;
-        foreach (float sx in new[] { -1f, 1f })
-        {
-            stone.Box(m * T(sx * half, 0.15f, 0f), new Vector3(0.6f, 0.3f, 0.6f));
-            red.Cylinder(m * T(sx * half, 0f, 0f), 0.17f, postH, 10, true);
-        }
-        red.Box(m * T(0f, 4.55f, 0f), new Vector3(half * 2f + 0.9f, 0.24f, 0.24f));
-        red.Box(m * T(0f, 5.15f, 0f), new Vector3(half * 2f + 0.5f, 0.2f, 0.2f));
-        const int spikes = 15;
-        for (int i = 0; i < spikes; i++)
-        {
-            if (damaged && (i == 3 || i == 4 || i == 11)) continue;
-            float x = Mathf.Lerp(-half + 0.2f, half - 0.2f, i / (float)(spikes - 1));
-            red.Box(m * T(x, 5.25f, 0f), new Vector3(0.06f, 1.5f, 0.06f));
-            red.Box(m * T(x, 6.05f, 0f) * Matrix4x4.Rotate(Quaternion.Euler(0f, 45f, 0f)), new Vector3(0.09f, 0.14f, 0.09f));
-        }
-        red.Cylinder(m * T(0f, 5.15f, -0.13f) * Matrix4x4.Rotate(Quaternion.Euler(90f, 0f, 0f)), 0.36f, 0.06f, 16, true);
-    }
 
     // Stone lantern, about 1.9 m tall at scale 1. Returns the world position for its light.
     private static Vector3 Lantern(MeshBuilder stone, MeshBuilder glow, Matrix4x4 m, bool lit)
