@@ -88,9 +88,4 @@ public class Enemy : MonoBehaviour
             enemyAttack.TryAttack(playerHp);
         }
     }
-
-
-
-
-
 }

@@ -32961,6 +32961,7 @@ GameObject:
   - component: {fileID: 1963617748}
   - component: {fileID: 1963617749}
   - component: {fileID: 1963617750}
+  - component: {fileID: 1963617751}
   m_Layer: 0
   m_Name: Enemy_0
   m_TagString: Enemy
@@ -33109,7 +33110,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1963617741}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bb1b5338fb2d0c742ac6a2a9d5f944ed, type: 3}
   m_Name: 
@@ -33145,6 +33146,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d0544cba855c6024cbfad6805ac257a4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHp
+--- !u!114 &1963617751
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1963617741}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad81e4aa65b87e34da862a34632cfc11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.StarterAssets::EnemyAi
+  player: {fileID: 0}
+  currentState: 0
+  distance: 0
 --- !u!1001 &1970377531
 PrefabInstance:
   m_ObjectHideFlags: 0
