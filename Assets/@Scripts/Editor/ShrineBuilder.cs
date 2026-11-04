@@ -86,6 +86,7 @@ public static class ShrineBuilder
         boundary.transform.SetParent(root.transform, false);
         boundary.transform.position = new Vector3(0f, 20f, 72.5f);
         boundary.AddComponent<BoxCollider>().size = new Vector3(140f, 50f, 1f);
+        ShrineDressing.MarkStatic(root.transform);
 
         AssetDatabase.SaveAssets();
         EditorSceneManager.MarkSceneDirty(scene);
@@ -895,6 +896,7 @@ public static class ShrineBuilder
         Transform interior = new GameObject("ShrineInterior").transform;
         BuildHall(Group(interior, "Hall", Vector3.zero), meshDir);
         BuildPlaceholders(Group(interior, "Placeholders", Vector3.zero), meshDir);
+        ShrineDressing.MarkStatic(interior);
 
         Transform lighting = Group(interior, "Lighting", Vector3.zero);
         AddLight(lighting, "Altar_RedBacklight", new Vector3(0f, DaisY + 1.2f, 19.3f), new Color(1f, 0.1f, 0.05f), 5f, 9f, true, 0.2f);

@@ -213,6 +213,7 @@ public static class ShrineDressing
 
         AddBrazierFires(pivots);
         PlaceDetails(placeholders);
+        MarkStatic(interior.transform);
 
         NavMeshSurface surface = interior.GetComponent<NavMeshSurface>();
         if (surface != null)
@@ -275,6 +276,14 @@ public static class ShrineDressing
             {
                 go.transform.localScale = Vector3.one * scale;
             }
+            if (d.Model.StartsWith("SM_Cobweb"))
+            {
+                // Faint transparent strands: a shadow would only add a shadow-pass draw.
+                foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
+                {
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
 
             if (d.Lit)
             {
@@ -305,6 +314,22 @@ public static class ShrineDressing
             t.transform.SetParent(root, false);
             t.transform.SetPositionAndRotation(new Vector3(x, SurfaceY(x, z) + 0.012f, z), Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f) * Quaternion.Euler(90f, 0f, 0f));
             t.transform.localScale = Vector3.one * 2.4f;
+        }
+    }
+
+    // Static batching for the set: everything under root that renders a mesh and never moves.
+    // Particles and anything that follows a target are left dynamic.
+    public static void MarkStatic(Transform root)
+    {
+        foreach (MeshRenderer r in root.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            GameObject go = r.gameObject;
+            if (go.GetComponentInParent<ParticleSystem>(true) != null || go.GetComponentInParent<FollowTarget>(true) != null)
+            {
+                continue;
+            }
+            StaticEditorFlags flags = GameObjectUtility.GetStaticEditorFlags(go);
+            GameObjectUtility.SetStaticEditorFlags(go, flags | StaticEditorFlags.BatchingStatic);
         }
     }
 
