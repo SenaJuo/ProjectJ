@@ -41,6 +41,20 @@ public class TitleScreen : MonoBehaviour
     private const float DrainTime = 2.4f;
     private Rect logoRect;
     private float soak;
+    private float[] itemSoak = new float[0];
+
+    // Starting the game: blood spreads out from the chosen menu item until it covers the screen, holds,
+    // then the screen goes black and the village loads.
+    private const float SpreadTime = 2.6f;
+    private const float HoldTime = 0.4f;
+    private const float BlackTime = 0.9f;
+    private const int SpreadWidth = 320;
+    private static readonly Color DeepBlood = new Color(0.38f, 0.02f, 0.02f);
+    private static readonly Color FrontBlood = new Color(0.82f, 0.09f, 0.06f);
+    private int startItem = -1;
+    private Texture2D spread;
+    private float[] arrival;
+    private Color32[] spreadPx;
 
     private struct Mote { public Vector2 p, v; public float size, phase; }
     private readonly Mote[] motes = new Mote[40];
@@ -73,7 +87,7 @@ public class TitleScreen : MonoBehaviour
 
     private void OnDestroy()
     {
-        foreach (Texture2D tex in new[] { grain, vignette, glow, dot })
+        foreach (Texture2D tex in new[] { grain, vignette, glow, dot, spread })
         {
             if (tex != null) Destroy(tex);
         }
@@ -93,16 +107,25 @@ public class TitleScreen : MonoBehaviour
             motes[i] = m;
         }
 
-        bool overLogo = false;
-        if (Mouse.current != null && t > LogoIn + 0.5f && !starting)
+        // Logo and menu items soak red under the cursor; once the game is starting everything stays soaked.
+        Vector2 cursor = new Vector2(-1f, -1f);
+        if (Mouse.current != null)
         {
             Vector2 pos = Mouse.current.position.ReadValue();
-            overLogo = logoRect.Contains(new Vector2(pos.x, Screen.height - pos.y));
+            cursor = new Vector2(pos.x, Screen.height - pos.y);
         }
-        soak = Mathf.MoveTowards(soak, overLogo ? 1f : 0f, dt / (overLogo ? SoakTime : DrainTime));
+        bool overLogo = starting || (t > LogoIn + 0.5f && logoRect.Contains(cursor));
+        soak = Soak(soak, overLogo, dt);
+        if (itemSoak.Length != items.Length) itemSoak = new float[items.Length];
+        for (int i = 0; i < items.Length; i++)
+        {
+            bool over = starting ? i == startItem : t > MenuIn + 0.6f && i < itemRects.Length && itemRects[i].Contains(cursor);
+            itemSoak[i] = Soak(itemSoak[i], over, dt);
+        }
 
         if (starting)
         {
+            UpdateSpread();
             return;
         }
 
@@ -146,12 +169,17 @@ public class TitleScreen : MonoBehaviour
         return false;
     }
 
+    private static float Soak(float value, bool on, float dt)
+    {
+        return Mathf.MoveTowards(value, on ? 1f : 0f, dt / (on ? SoakTime : DrainTime));
+    }
+
     private void Activate(int index)
     {
         switch (items[index])
         {
             case StartItem:
-                StartCoroutine(StartGame());
+                StartCoroutine(StartGame(index));
                 break;
             case QuitItem:
 #if UNITY_EDITOR
@@ -163,13 +191,71 @@ public class TitleScreen : MonoBehaviour
         }
     }
 
-    private IEnumerator StartGame()
+    private IEnumerator StartGame(int index)
     {
         starting = true;
         startT = t;
-        yield return new WaitForSecondsRealtime(1.6f);
+        startItem = index;
+        Rect from = index < itemRects.Length ? itemRects[index] : new Rect(Screen.width * 0.1f, Screen.height * 0.6f, 1f, 1f);
+        BuildSpread(new Vector2(from.x + from.width * 0.2f, from.center.y));
+        yield return new WaitForSecondsRealtime(SpreadTime + HoldTime + BlackTime);
         // The screen is already black here; the fader carries that black across the load and fades the village in.
         ScreenFader.LoadScene(firstScene, 0.05f, 0.3f);
+    }
+
+    // For every cell of a low-res screen grid, when the blood front reaches it (0 at the origin, about 1 at
+    // the far corner). Noise makes the edge ragged and pushes a few fingers out ahead of the rest.
+    private void BuildSpread(Vector2 originGui)
+    {
+        int w = SpreadWidth, h = Mathf.Max(1, Mathf.RoundToInt(SpreadWidth * Screen.height / (float)Screen.width));
+        if (spread == null || spread.width != w || spread.height != h)
+        {
+            if (spread != null) Destroy(spread);
+            spread = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        }
+        arrival = new float[w * h];
+        spreadPx = new Color32[w * h];
+
+        float aspect = Screen.width / (float)Screen.height;
+        Vector2 o = new Vector2(originGui.x / Screen.width * aspect, 1f - originGui.y / Screen.height);
+        float maxDist = 0f;
+        foreach (Vector2 c in new[] { new Vector2(0f, 0f), new Vector2(aspect, 0f), new Vector2(0f, 1f), new Vector2(aspect, 1f) })
+        {
+            maxDist = Mathf.Max(maxDist, Vector2.Distance(o, c));
+        }
+        float seed = Random.value * 50f;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                Vector2 p = new Vector2((x + 0.5f) / w * aspect, (y + 0.5f) / h);
+                Vector2 d = p - o;
+                float dist = d.magnitude / maxDist;
+                float angle = Mathf.Atan2(d.y, d.x);
+                float ragged = Mathf.PerlinNoise(p.x * 4f + seed, p.y * 4f) * 0.6f + Mathf.PerlinNoise(p.x * 13f, p.y * 13f + seed) * 0.4f;
+                float fingers = Mathf.PerlinNoise(angle * 1.6f + seed, dist * 3f);
+                arrival[y * w + x] = dist + (ragged - 0.5f) * 0.22f - fingers * 0.16f * dist;
+            }
+        }
+    }
+
+    private void UpdateSpread()
+    {
+        if (spread == null || arrival == null) return;
+        // The front creeps out of the button, then keeps a steady pace so its ragged edge stays on screen.
+        float p = Mathf.Clamp01((t - startT) / SpreadTime);
+        float front = Mathf.Lerp(-0.05f, 1.15f, Mathf.Pow(p, 1.3f));
+        for (int i = 0; i < arrival.Length; i++)
+        {
+            float behind = front - arrival[i];
+            float a = Mathf.Clamp01(behind / 0.07f);
+            float rim = Mathf.Clamp01(behind / 0.015f) * Mathf.Exp(-(behind * behind) / (0.05f * 0.05f));
+            Color c = Color.Lerp(DeepBlood, FrontBlood, rim);
+            c.a = Mathf.Max(a * 0.86f, rim * 0.95f);
+            spreadPx[i] = c;
+        }
+        spread.SetPixels32(spreadPx);
+        spread.Apply(false);
     }
 
     // ---------- drawing ----------
@@ -184,10 +270,11 @@ public class TitleScreen : MonoBehaviour
         float W = Screen.width, H = Screen.height;
         float s = H / 1080f;
         BuildStyles(s);
-        float leaving = starting ? Mathf.Clamp01((t - startT) / 1.4f) : 0f;
+        float spreading = starting ? Mathf.Clamp01((t - startT) / SpreadTime) : 0f;
+        float leaving = starting ? Mathf.Clamp01((t - startT - SpreadTime - HoldTime) / BlackTime) : 0f;
 
-        // Very slow push-in, a little faster while leaving.
-        float zoom = 1.04f + 0.025f * Mathf.Sin(t * Mathf.PI * 2f / 70f) + leaving * leaving * 0.06f;
+        // Very slow push-in, leaning in further while the blood spreads.
+        float zoom = 1.04f + 0.025f * Mathf.Sin(t * Mathf.PI * 2f / 70f) + spreading * spreading * 0.05f + leaving * 0.02f;
         float scale = Mathf.Max(W / background.width, H / background.height) * zoom;
         Vector2 size = new Vector2(background.width * scale, background.height * scale);
         Rect cover = new Rect((W - size.x) * 0.5f, (H - size.y) * 0.5f, size.x, size.y);
@@ -200,6 +287,11 @@ public class TitleScreen : MonoBehaviour
 
         DrawDust(cover, s);
         DrawRedBreath(cover, s);
+
+        if (starting && spread != null)
+        {
+            GUI.DrawTexture(new Rect(0f, 0f, W, H), spread);
+        }
 
         GUI.DrawTexture(new Rect(0f, 0f, W, H), vignette);
         float gx = Random.value, gy = Random.value;
@@ -247,8 +339,18 @@ public class TitleScreen : MonoBehaviour
                     float pulse = 0.75f + 0.25f * Mathf.Sin(t * 3f);
                     Label(new Rect(r.x - 34f * s, r.y, 30f * s, r.height), "▶", itemStyle, new Color(Ember.r, Ember.g, Ember.b, menuAlpha * pulse));
                 }
-                Label(new Rect(r.x + 8f * s, r.y, r.width, r.height), items[i], itemStyle,
-                    on ? new Color(Paper.r, Paper.g, Paper.b, menuAlpha) : new Color(Dim.r, Dim.g, Dim.b, menuAlpha));
+                // Same soak as the logo: the label's cream (or dim grey) turns to blood under the cursor.
+                float red = i < itemSoak.Length ? Mathf.SmoothStep(0f, 1f, itemSoak[i]) : 0f;
+                Color baseColor = on ? Paper : Dim;
+                Color c = Color.Lerp(baseColor, Blood * 1.15f, red);
+                if (red > 0f)
+                {
+                    float breath = 0.75f + 0.25f * Mathf.Sin(t * Mathf.PI * 2f / 3f);
+                    GUI.color = new Color(Blood.r, Blood.g, Blood.b, 0.18f * red * breath * menuAlpha);
+                    GUI.DrawTexture(new Rect(r.x - 20f * s, r.y - r.height * 0.3f, 220f * s, r.height * 1.6f), glow);
+                    GUI.color = Color.white;
+                }
+                Label(new Rect(r.x + 8f * s, r.y, r.width, r.height), items[i], itemStyle, new Color(c.r, c.g, c.b, menuAlpha));
             }
             Label(new Rect(0f, H - H * 0.06f - 30f * s, W - 40f * s, 30f * s), "W/S 선택   Enter 결정", hintStyle,
                 new Color(Dim.r, Dim.g, Dim.b, menuAlpha * 0.6f));
