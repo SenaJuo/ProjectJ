@@ -37,29 +37,37 @@ public class EnemyPatrol : MonoBehaviour
     // [추가] 정찰 시작. 이미 돌고 있으면 무시한다.
     public void StartPatrol()
     {
+        Debug.Log("StartPatrol 호출");
+
         if (patrolRoutine != null)
         {
+            Debug.Log("이미 순찰 중");
             return;
         }
 
         if (patrolPoints == null || patrolPoints.Length == 0)
         {
+            Debug.Log("순찰 지점 없음");
             return;
         }
 
         patrolRoutine = StartCoroutine(PatrolRoutine());
     }
-
     // [추가] 정찰 중단. Enemy.cs가 추격으로 넘어갈 때 호출한다.
     public void StopPatrol()
     {
+        Debug.Log("StopPatrol 호출");
+
         if (patrolRoutine == null)
         {
+            Debug.Log("이미 순찰 중단 상태");
             return;
         }
 
         StopCoroutine(patrolRoutine);
         patrolRoutine = null;
+
+        Debug.Log("순찰 코루틴 중단 완료");
     }
 
     // [변경] 기존 Patrol()은 "매 프레임 호출되어 도착했는지 한 번 검사하는" 구조였다.

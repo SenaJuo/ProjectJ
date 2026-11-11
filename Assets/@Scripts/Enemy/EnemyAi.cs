@@ -16,6 +16,8 @@ public class EnemyAi : MonoBehaviour
 
     private float chaseDistance = 15.0f;
     private float attackDistance = 2.0f;
+
+    private float chaseSpeed = 6.0f;
     
 
     public EnemyState currentState = EnemyState.Idle;
@@ -44,6 +46,19 @@ public class EnemyAi : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+        if (playerHp == null)
+            return;
+
+        // 플레이어가 사망했다면
+        if (playerHp.PlayerCurrentHp <= 0)
+        {
+            CheckState();
+            return;
+        }
+
+        if (player == null || !player.gameObject.activeInHierarchy)
+            return;
+
         distance = Vector3.Distance(transform.position, player.position);
 
         CheckState();
@@ -51,6 +66,10 @@ public class EnemyAi : MonoBehaviour
 
     void CheckState()
     {
+        if(playerHp.PlayerCurrentHp <=0)
+        {
+            currentState = EnemyState.Idle;
+        }
         if (distance <= attackDistance)
         {
             currentState = EnemyState.Attack;
@@ -67,9 +86,15 @@ public class EnemyAi : MonoBehaviour
         switch (currentState)
         {
             case EnemyState.Idle:
+                Debug.Log("Idle 진입");
+                agent.isStopped = false;
                 enemyPatrol.StartPatrol();
                 break;
             case EnemyState.Chase:
+                Debug.Log("Chase 진입");
+                agent.isStopped = false;
+                agent.speed = chaseSpeed;
+
                 enemyPatrol.StopPatrol();
                 agent.SetDestination(player.position);
                 break;
@@ -77,6 +102,7 @@ public class EnemyAi : MonoBehaviour
                 enemyPatrol.StopPatrol();
                 agent.isStopped = true;
                 Debug.Log("공격중");
+
                 break;
         }
     }

@@ -4,7 +4,10 @@ public class PlayerHp : MonoBehaviour
 {
     float playerHp = GameManager.PlayerMaxHp;
     Animator animator = null;
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+    public float PlayerCurrentHp
+    {
+        get { return playerHp; }
+    }
     void Start()
     {
         animator = GetComponent<Animator>();
