@@ -1,7 +1,3 @@
-using ProjectJ;
-
-// [추가] Player 클래스가 namespace ProjectJ 안에 있는데 이 파일은 전역 네임스페이스라
-// 이 using이 없으면 Player 타입을 찾지 못한다.
 using UnityEngine;
 using UnityEngine.AI;
 

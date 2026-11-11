@@ -1,5 +1,3 @@
-using ProjectJ;
-using StarterAssets;
 using UnityEngine;
 
 public class EnemyAttack : MonoBehaviour

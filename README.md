@@ -98,11 +98,15 @@ Unity 메뉴 `ProjectJ > Shrine`에서 언덕 위 절과 보스 아레나를 자
 ```
 Assets/
 ├─ @Scripts/
+│  ├─ Core/           GameManager (체력 상수)
+│  ├─ Player/         펀치 타격 판정, 플레이어 체력
+│  ├─ Enemy/          적 AI, 순찰, 공격, 체력
 │  ├─ UI/             타이틀 화면
 │  ├─ Environment/    조명 깜빡임, 번개, 화면 페이드, 절 입구 포털 등
-│  └─ Editor/         절·보스 아레나 빌더, 소품 배치 도구
+│  ├─ Editor/         절·보스 아레나 빌더, 소품 배치 도구
+│  └─ _Legacy/        예전 스크립트 (SampleScene에서만 사용)
 ├─ Starter Assets/Runtime/ThirdPersonController/Scripts/
-│                     플레이어 이동·공격·체력, 적 AI
+│                     ThirdPersonController (이동·점프 외 회피·펀치 콤보 수정본)
 ├─ @Map/
 │  ├─ Village/        마을 모델, 머티리얼, 텍스처, 지형
 │  └─ Shrine/         절·아레나 메시, VARCO 소품, 직접 만든 소품(Custom), 지형
@@ -116,8 +120,28 @@ SourceArt/            Blender 작업 파일, 교체 전 원본 에셋 백업 (Un
 
 ### 스크립트
 
-| 파일 | 역할 |
-|---|---|
+| 파일 | 위치 | 역할 |
+|---|---|---|
+| `ThirdPersonController.cs` | Starter Assets | 이동 / 달리기 / 중력, 펀치 콤보, 회피 |
+| `StarterAssetsInputs.cs` | Starter Assets | Input System 입력 전달 |
+| `PlayerAttack.cs` | @Scripts/Player | 펀치 타격 판정 |
+| `PlayerHp.cs` | @Scripts/Player | 플레이어 체력 |
+| `Enemy.cs` | @Scripts/Enemy | 적 상태 전환(정찰/추격/공격) |
+| `EnemyAi.cs` | @Scripts/Enemy | 적 상태 머신(Idle/Chase/Attack) |
+| `EnemyPatrol.cs` | @Scripts/Enemy | 순찰 경로 순회 (코루틴) |
+| `EnemyAttack.cs` | @Scripts/Enemy | 거리 기반 공격 및 쿨타임 |
+| `EnemyHp.cs` | @Scripts/Enemy | 적 체력 |
+| `GameManager.cs` | @Scripts/Core | 플레이어·적·보스 최대 체력 값 |
+| `TitleScreen.cs` | @Scripts/UI | 타이틀 화면 연출과 메뉴 |
+| `ShrinePortal.cs` / `ScreenFader.cs` | @Scripts/Environment | 절 입구 진입 시 페이드 후 보스 아레나로 이동 |
+| `LightFlicker.cs` / `LightningFlash.cs` / `FollowTarget.cs` | @Scripts/Environment | 조명 깜빡임, 번개, 날씨 효과 따라다니기 |
+| `ShrineBuilder.cs` / `ShrineDressing.cs` | @Scripts/Editor | (에디터) 절·아레나 생성, 소품 배치 |
+
+> `_Legacy/`의 `PlayerAnimation.cs`, `Weapon.cs`는 `SampleScene`에서만 쓰는 이전 버전 스크립트입니다. 현재 게임 씬에서는 사용하지 않습니다.
+
+> Starter Assets의 `.asmdef`는 제거했습니다. 모든 스크립트가 기본 어셈블리로 컴파일되므로 폴더를 옮겨도 서로 참조됩니다.
+
+---|---|
 | `ThirdPersonController.cs` | 이동 / 달리기 / 점프 / 중력, 펀치 콤보, 회피 |
 | `StarterAssetsInputs.cs` | Input System 입력 전달 |
 | `PlayerAttack.cs` | 펀치 타격 판정 |
