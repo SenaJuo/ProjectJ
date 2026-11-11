@@ -417,7 +417,20 @@ namespace StarterAssets
 
             _lastDodgeTime = Time.time;
             _comboStep = 0;                     // 회피로 콤보 캔슬
-            _dodgeDir = transform.forward;      // 입력 방향으로 하려면 Move()의 방향 계산을 재사용
+
+            // 입력이 없으면 지금처럼 앞으로, 있으면 누른 방향(카메라 기준)으로 회피
+            Vector3 dodgeDirection = transform.forward;
+            if (_input.move != Vector2.zero)
+            {
+                Vector3 inputDirection = new Vector3(_input.move.x, 0.0f, _input.move.y).normalized;
+                float angle = Mathf.Atan2(inputDirection.x, inputDirection.z) * Mathf.Rad2Deg
+                              + _mainCamera.transform.eulerAngles.y;
+
+                dodgeDirection = Quaternion.Euler(0.0f, angle, 0.0f) * Vector3.forward;
+                transform.rotation = Quaternion.Euler(0.0f, angle, 0.0f);   // 캐릭터도 그 방향을 보게
+            }
+            _dodgeDir = dodgeDirection;
+
             _isDodging = true;
             _animator.ResetTrigger("LeftPunch");
             _animator.ResetTrigger("RightPunch");
