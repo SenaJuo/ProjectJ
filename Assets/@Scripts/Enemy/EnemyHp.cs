@@ -15,7 +15,8 @@ public class EnemyHp : MonoBehaviour
     {
         
     }
-
+    public float EnemyCurrentHp { get { return enemyHp; } }
+    public void SetMaxHp(float _maxHp) { enemyHp = _maxHp; }
     public void EnemyTakeDamage(float _damage)
     {
         enemyHp -= _damage;
